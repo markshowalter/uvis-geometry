@@ -76,8 +76,10 @@ write_to = "src/uvis_geometry/_version.py"
 
 [project.optional-dependencies]
 dev = [
+  "astropy>=6.0",
   "coverage>=7.0",
   "mypy>=1.0",
+  "openpyxl>=3.1",
   "pymarkdownlnt>=0.9.35",
   "pytest>=7.0",
   "pytest-cov>=4.0",
@@ -123,7 +125,9 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = [
+  "astropy.*",
   "numpy.*",
+  "openpyxl.*",
 ]
 ignore_missing_imports = true
 

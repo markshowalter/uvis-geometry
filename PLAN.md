@@ -36,7 +36,7 @@ later, so the column definitions must match its v0.5 data-definition workbook ex
   `where_in_front` and `where_in_back`, the `center_*` and `sub_*` quantities, and
   `body_diameter_in_pixels`. `Backplane(obs, meshgrid, time)` broadcasts an arbitrary
   meshgrid against an arbitrary time array, which is exactly what the
-  (5, NY, NZ, NT) sampling needs.
+  (5, NYG, NZ, NT) sampling needs.
 - **Archive layout:** `COUVIS_0xxx/COUVIS_nnnn/DATA/Dyyyy_ddd/{EUV,FUV}yyyy_ddd_hh_mm[_ss].{LBL,DAT}`.
   Each volume also has `INDEX/INDEX.TAB`, but it lacks the window and binning keywords,
   so we read labels instead.
@@ -51,11 +51,11 @@ later, so the column definitions must match its v0.5 data-definition workbook ex
 | `sampling.py` | Time grid: TIME_ET[NZ, NT] = start + z·stride + frac_k·texp. NT from cubegenpy's `SubsamplingPolicy` (default rule), with `describe()` recorded as `NT_RULE`. Computes the smear in pixels that the policy takes as input. The five-point (center plus four corners) meshgrid along the slit. Chunking along Z. |
 | `bodies.py` | Body selection (decided). Saturn and the named target are always included. Every other moon, classical or small, is included only if it crosses the swept FOV **and** its largest projected diameter is at least 0.5 pixel; otherwise it is omitted. "Largest projected diameter" is the maximum over all (NZ, NT) sample times of `Backplane.body_diameter_in_pixels(body, axis='max')`: the body's enclosing radius at its light-time-corrected distance, in units of the smaller angular dimension of an unbinned pixel. The same body list is used for SC_GEOM and BODY_GEOM. A cheap pre-pass from body-center directions and angular radii against the swept slit polygon does the FOV test first. |
 | `sc_geom.py` | Per-body quantities on the (NZ, NT) grid: sub-spacecraft and sub-solar latitude (centric and graphic) and longitude, altitude, spacecraft position and velocity relative to the body center in the J2000 frame (VX/VY/VZ_SC in km, VEL_X/Y/Z_SC_RATE in km/s; the body's position is taken at the time light left it, i.e. corrected for light travel time), CENTER_RA/DEC, CENTER_PHASE_ANGLE, SUB_SC_LOCAL_TIME, PROJECTED_DIAMETER, CENTER_Y/Z, FULLY_INSIDE_FLAG. |
-| `body_geom.py` | Per-body backplanes on (5, NY, NZ, NT). |
+| `body_geom.py` | Per-body backplanes on (5, NYG, NZ, NT). |
 | `general_geom.py` | TIME_ET (float64), RA and DEC backplanes. |
 | `ring_geom.py` | Saturn ring backplanes. EDGE_ON_* only within 5° of the ring plane (NaN otherwise). **If the rings are never in view, RING_GEOM is an empty table (decided):** all 14 column definitions (TTYPE, TFORM, TDIM, TUNIT) are kept, so the HDU index and TFIELDS never change, but NAXIS2 = 0, with no data rows. "In view" means at least one sample's line of sight meets the ring plane at a radius of 141,000 km or less (decided). A header keyword (proposed `RINGS = F`) states it explicitly. The 141,000 km limit is used only for this in-view test. When the table has its row, ring values are filled wherever a line of sight meets the ring plane, at any radius, including beyond 141,000 km (decided). |
 | `kernels.py` | KERNELS ASCII table from `obs.spice_kernels`, with the type inferred from the extension (bsp→SPK, bc→CK, tpc/bpc→PCK, ti→INST, tf→FK, tls→LSK, tsc→SCLK). Uses the conforming layout from Aye §6 (NAXIS1=36, TBCOL1=1, TBCOL2=33, no CR/LF). |
-| `writer.py` | astropy.io.fits writer driven by `schema.py`. Array-valued columns with TDIM in FITS order (shape (NT, NZ, NY, 5) in NumPy). Atomic write (temporary file, then rename). Runs `HDUList.verify('exception')` before the rename. |
+| `writer.py` | astropy.io.fits writer driven by `schema.py`. Array-valued columns with TDIM in FITS order (shape (NT, NZ, NYG, 5) in NumPy). Atomic write (temporary file, then rename). Runs `HDUList.verify('exception')` before the rename. |
 | `pipeline.py` | One product end to end: label → observations → bodies → tables → file. Returns a status record. |
 | `cli.py` | Console script `uvis-geometry`, described below. |
 
@@ -86,8 +86,8 @@ attribution).
    over all readouts.
 3. **Spatial sampling.** For slit row j, the FOV points are the center (0.5, j+0.5) and
    the four corners (0, j), (1, j), (0, j+1), (1, j+1). Together with the times this
-   gives a meshgrid and time array that broadcast to the NumPy shape (NT, NZ, NY, 5),
-   which is FITS TDIM `(5,NY,NZ,NT)`. Compute in chunks of Z so memory stays bounded;
+   gives a meshgrid and time array that broadcast to the NumPy shape (NT, NZ, NYG, 5),
+   which is FITS TDIM `(5,NYG,NZ,NT)`. Compute in chunks of Z so memory stays bounded;
    some cubes have NZ in the thousands.
 4. **Slit axis (decided).** Backplanes always sample every individual detector row, as
    if LINE_BIN = 1, whatever the actual LINE_BIN, and that includes one-line cubes that
@@ -98,7 +98,7 @@ attribution).
    `TimedImage(('v','ut'), cadence=obs.cadence, fov=SliceFOV(full_64_line_fov, (0, line0), (1, nlines)), path=obs.path, frame=obs.frame, …)`.
    It reuses the host observation's cadence, path, frame and target, but its FOV is
    unbinned. The slit range is the window only (decided): rows UL_CORNER_LINE through
-   LR_CORNER_LINE of that window, so NY = IMG_YMAX - IMG_YMIN + 1, whatever LINE_BIN is.
+   LR_CORNER_LINE of that window, so NYG = IMG_YMAX - IMG_YMIN + 1, whatever LINE_BIN is. (cubegenpy's workbook calls this backplane axis `NYG`, keeping `NY` for the binned slit axis of the science arrays; `schema.py` uses the same names.)
    Backplane row j is detector row IMG_YMIN + j. Columns given in detector coordinates,
    such as CENTER_Y ("0 is the center of the first detector"), stay in absolute
    detector rows, not window rows. The data arrays in HDUs 0–3 keep
@@ -144,7 +144,7 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
   each worker reuses the kernels it has already loaded.
 - **Resumable.** `--skip-existing` uses the atomic writes and the manifest. Errors are
   logged per product and never stop the run. `--strict` makes them fatal, for debugging.
-- **Manifest** (CSV or JSON), one row per output: status, reason, NZ, NT, NY, bodies,
+- **Manifest** (CSV or JSON), one row per output: status, reason, NZ, NT, NYG, bodies,
   ring-in-view, elapsed time, kernel-set hash.
 - **Primary header (decided).** HDU 0 has no data. It carries identifiers and
   provenance, so each file describes itself until it's merged with cubegenpy's product:
@@ -157,7 +157,7 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
   | `NWINDOWS` | number of windows in the source product |
   | `CHANNEL` | `EUV` or `FUV` |
   | `IMG_XMIN`, `IMG_XMAX`, `IMG_YMIN`, `IMG_YMAX`, `IMG_XBIN`, `IMG_YBIN` | window and binning, with the same names and meanings as the memo's primary header |
-  | `NZ`, `NY`, `NT` | backplane dimensions (NY = IMG_YMAX - IMG_YMIN + 1, unbinned) |
+  | `NZ`, `NYG`, `NT` | backplane dimensions (NYG = IMG_YMAX - IMG_YMIN + 1, unbinned) |
   | `NT_RULE` | cubegenpy `SubsamplingPolicy.describe()` |
   | `KERNASOF` | kernel `asof` date, `2026-12-12` |
   | `UVGEOVER`, `OOPSVER`, `HOSTVER` | versions of uvis-geometry, rms-oops and rms-host-cassini |
@@ -172,7 +172,7 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
 
 ## Phases
 
-1. **Decisions and schema.** Settle the open questions below. Write `schema.py` and a
+1. **Decisions and schema** (done). Settle the open questions below. Write `schema.py` and a
    test that checks it against cubegenpy's workbook (TFIELDS 22/13/3/14, after dropping
    the three RAM columns from SC_GEOM).
 2. **Input layer.** `walker.py` and `products.py`, with tests on a hand-picked label set:
