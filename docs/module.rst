@@ -40,3 +40,45 @@
     :member-order: bysource
     :members: DEFAULT_POLICY, PIXEL_POINTS, MAX_POINTS_PER_CHUNK, Sampling, pixel_uv,
         readout_smear, smear_pixels, time_fractions, time_grid
+
+``uvis_geometry.bodies``
+------------------------
+
+.. automodule:: uvis_geometry.bodies
+    :member-order: bysource
+    :members:
+
+``uvis_geometry.general_geom``
+------------------------------
+
+.. automodule:: uvis_geometry.general_geom
+    :member-order: bysource
+    :members:
+
+``uvis_geometry.body_geom``
+---------------------------
+
+.. automodule:: uvis_geometry.body_geom
+    :member-order: bysource
+    :members:
+
+``uvis_geometry.ring_geom``
+---------------------------
+
+.. automodule:: uvis_geometry.ring_geom
+    :member-order: bysource
+    :members:
+
+``uvis_geometry.sc_geom``
+-------------------------
+
+.. automodule:: uvis_geometry.sc_geom
+    :member-order: bysource
+    :members:
+
+``uvis_geometry.geometry``
+--------------------------
+
+.. automodule:: uvis_geometry.geometry
+    :member-order: bysource
+    :members:

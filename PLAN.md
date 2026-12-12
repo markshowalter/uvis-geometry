@@ -190,9 +190,11 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
    - a one-line cube
 3. **Sampling** (done). The time grid, the NT policy and the five-point meshgrid. Unit tests
    check the shapes and the ordering (FITS against NumPy).
-4. **Calculators.** `general_geom`, then `body_geom`, `ring_geom`, `sc_geom`, then the
-   custom quantities. Each is tested against analytic cases and, for the sample, against
-   the Geometer values in the existing Titan FITS file.
+4. **Calculators** (done). `bodies`, `general_geom`, `body_geom`, `ring_geom`, `sc_geom`
+   and `geometry`, which assembles the tables. Tested against independent ray-tracing
+   in a toy Saturn system built without SPICE (`tests/toy_system.py`), and with SPICE on
+   the sample products. No Geometer values for the Titan sample were available, so that
+   comparison is still to do.
 5. **Writer and KERNELS.** Run astropy `verify`, plus `fitsverify` if it's available.
    A round-trip test reads the file back and compares it with the in-memory arrays.
 6. **Driver.** CLI, multiprocessing, manifest, logging, resume.
@@ -226,3 +228,28 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
 10. **Kernels:** reconstructed CKs and SPKs as of 2026-12-12, with the other
     `initialize` defaults. Each file's KERNELS HDU lists the kernels used, and the
     primary header records the `asof` date.
+
+## Definitions chosen in phase 4 (to confirm)
+
+The memo and the workbook leave these open; each is documented in its module.
+
+1. **Local time and hour angles** increase eastward from the antisolar meridian, so
+   local time advances with time on a prograde rotator (OOPS's `'sha'` reference with
+   `direction='west'` runs backward, so `direction='east'` is used).
+2. **RAYHEIGHT** is the OOPS limb altitude off the disk and 0 on it, for every line of
+   sight.
+3. **Ring emission and incidence** are measured from the normal on the observed face:
+   emission is at most 90, and incidence exceeds 90 exactly when that face is unlit.
+4. **IN_FRONT_OF_SATURN** is 1 only where Saturn lies behind the ring point. It is 0
+   where the ring point is hidden and where the line of sight misses Saturn.
+5. **The EDGE_ON columns** are filled where the line of sight is within 5 degrees of
+   the ring plane, whether or not it meets the plane.
+6. **CENTER_Y and CENTER_Z** come from the first time the body center crosses the middle
+   of the slit while its disk overlaps the window rows; failing that, from the time
+   sample at which the center is nearest the middle of the slit, if it is in the slit;
+   otherwise NaN. The middle of readout 0 is CENTER_Z = 0.
+7. **FULLY_INSIDE_FLAG** is 1 if, at that crossing, the disk lies within the window
+   rows, and the slit swept across the whole disk.
+8. **"Rings in view"** ignores ring points hidden behind Saturn.
+9. **Bodies:** when the target is a planet or moon of another planet (Jupiter in
+   2000–2001), that planet's moons are candidates too.

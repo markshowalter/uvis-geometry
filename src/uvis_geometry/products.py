@@ -31,6 +31,7 @@ from filecache import FCPath
 __all__ = [
     'DETECTOR_LINES',
     'KERNEL_OPTIONS',
+    'QUICK_SETTINGS',
     'NotAQubeError',
     'ProductError',
     'Window',
@@ -57,6 +58,17 @@ KERNEL_OPTIONS: Mapping[str, Any] = {
     'ck'  : 'reconstructed',
     'spk' : 'reconstructed',
     'asof': '2026-12-12',
+}
+
+#: Overrides of OOPS's "quick" settings (``oops.config.QUICK.dictionary``), applied by
+#: :func:`load_product`. When OOPS evaluates a frame or path at many times, as it does
+#: for every pixel of a backplane, it interpolates between samples of it. The default
+#: sample spacing, 0.05 s, makes the interpolation table for a long product cost more
+#: than evaluating SPICE directly; 1 s gives the same float32 results on the test
+#: products, many times faster. (10 s does not: Saturn's ring radii moved by 60 km.)
+QUICK_SETTINGS: Mapping[str, float] = {
+    'frame_time_step': 1.,
+    'path_time_step': 1.,
 }
 
 
@@ -258,8 +270,9 @@ def load_product(label_path: str | Path | FCPath) -> tuple[WindowObservation, ..
     """The observations of every window of one UVIS EUV or FUV product.
 
     The Cassini UVIS host is initialized with :data:`KERNEL_OPTIONS` the first time this
-    is called; it loads whatever SPICE kernels the product needs. Only the label is
-    read, never the data file.
+    is called, and OOPS's quick settings are updated with :data:`QUICK_SETTINGS`; it
+    loads whatever SPICE kernels the product needs. Only the label is read, never the
+    data file.
 
     Parameters:
         label_path: The path or URL of the PDS3 label.
@@ -276,6 +289,7 @@ def load_product(label_path: str | Path | FCPath) -> tuple[WindowObservation, ..
     from host_cassini.oops import CassiniUVIS
 
     CassiniUVIS.initialize(**KERNEL_OPTIONS)
+    oops.config.QUICK.dictionary.update(QUICK_SETTINGS)
     result = CassiniUVIS.from_file(FCPath(label_path), astrometry=True, enclose=False)
     host_observations: Sequence[_Observation] = (
         result if isinstance(result, tuple) else (result,))

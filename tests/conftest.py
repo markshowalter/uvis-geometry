@@ -3,9 +3,12 @@
 ##########################################################################################
 
 import os
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+
+from tests.toy_system import toy_saturn
 
 
 def _spice_available() -> bool:
@@ -23,3 +26,11 @@ def pytest_collection_modifyitems(config: pytest.Config,
     for item in items:
         if 'spice' in item.keywords:
             item.add_marker(skip)
+
+
+@pytest.fixture
+def toy() -> Iterator[None]:
+    """Swap OOPS's body registry for the toy Saturn system of toy_system.py."""
+
+    with toy_saturn():
+        yield
