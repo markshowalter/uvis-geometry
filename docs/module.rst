@@ -16,3 +16,19 @@
     :member-order: bysource
     :members:
     :show-inheritance:
+
+``uvis_geometry.walker``
+------------------------
+
+.. automodule:: uvis_geometry.walker
+    :member-order: bysource
+    :members:
+    :show-inheritance:
+
+``uvis_geometry.products``
+--------------------------
+
+.. automodule:: uvis_geometry.products
+    :member-order: bysource
+    :members:
+    :show-inheritance:

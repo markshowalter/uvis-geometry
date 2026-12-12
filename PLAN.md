@@ -37,6 +37,9 @@ later, so the column definitions must match its v0.5 data-definition workbook ex
   `body_diameter_in_pixels`. `Backplane(obs, meshgrid, time)` broadcasts an arbitrary
   meshgrid against an arbitrary time array, which is exactly what the
   (5, NYG, NZ, NT) sampling needs.
+- **EUV/FUV data sets:** EUV and FUV products appear in the CUBE, SPEC and CALIB data
+  sets (`CO-[SJ]-UVIS-2-{CUBE,SPEC,CALIB}-V1.2`); all of them are QUBEs, so all are
+  processed. HDAC and HSP products (the SSB data sets) are skipped by file name.
 - **Archive layout:** `COUVIS_0xxx/COUVIS_nnnn/DATA/Dyyyy_ddd/{EUV,FUV}yyyy_ddd_hh_mm[_ss].{LBL,DAT}`.
   Each volume also has `INDEX/INDEX.TAB`, but it lacks the window and binning keywords,
   so we read labels instead.
@@ -175,7 +178,7 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
 1. **Decisions and schema** (done). Settle the open questions below. Write `schema.py` and a
    test that checks it against cubegenpy's workbook (TFIELDS 22/13/3/14, after dropping
    the three RAM columns from SC_GEOM).
-2. **Input layer.** `walker.py` and `products.py`, with tests on a hand-picked label set:
+2. **Input layer** (done). `walker.py` and `products.py`, with tests on a hand-picked label set:
    - a simple Saturn cube (`COUVIS_0040/.../EUV2012_242_00_39`)
    - the Titan sample (`EUV2013_047_09_33_59`)
    - `EUV2004_018_01_12` (LINE_BIN=64)

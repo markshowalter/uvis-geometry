@@ -1,0 +1,101 @@
+PDS_VERSION_ID                  = PDS3
+RECORD_TYPE                     = FIXED_LENGTH
+RECORD_BYTES                    = 2048
+FILE_RECORDS                    = 132
+PRODUCT_ID                      = "FUV2001_082_03_25"
+SPACECRAFT_CLOCK_START_COUNT    = "1/1364009866.192"
+SPACECRAFT_CLOCK_STOP_COUNT     = "UNK"
+START_TIME                      = 2001-082T03:25:19.513
+STOP_TIME                       = 2001-082T04:18:07.513
+DATA_SET_ID                     = "CO-J-UVIS-2-SPEC-V1.2"
+TARGET_NAME                     = "SOLAR WIND"
+INSTRUMENT_HOST_NAME            = "CASSINI_ORBITER"
+INSTRUMENT_NAME                 = "ULTRAVIOLET IMAGING SPECTROGRAPH"
+INSTRUMENT_ID                   = "UVIS"
+OBSERVATION_ID                  = 4554
+MISSION_PHASE_NAME              = CRUISE
+PRODUCT_CREATION_TIME           = 2012-028
+INTEGRATION_DURATION            = 24.000 <SECOND>
+COMPRESSION_TYPE                = "SQRT_9"
+HI_VOLTAGE_POWER_SUPPLY_STATE   = ON
+OCCULTATION_PORT_STATE          = "N/A"
+SLIT_STATE                      = HIGH_RESOLUTION
+TEST_PULSE_STATE                = OFF
+ODC_ID                          = 105
+DESCRIPTION                     = "
+  This file was produced by the Cassini UVIS team at the Laboratory
+  for Atmospheric and Space Physics (LASP) at the University of Colorado
+  at Boulder.  For a description of hardware and scientific objectives,
+  refer to the Cassini UVIS instrument paper The Cassini Ultraviolet
+  Imaging Spectrograph Investigation, Space Science Reviews, 115, 299-361,
+  by L. W. Esposito et. al."
+ 
+RIGHT_ASCENSION           = "N/A" /*line of sight is off target.*/
+DECLINATION               = "N/A" /*line of sight is off target.*/
+SUB_SOLAR_LATITUDE        = 2.3911112 <DEGREE>
+SUB_SOLAR_LONGITUDE       = 43.687431 <DEGREE>
+SUB_SPACECRAFT_LATITUDE   = -3.2611068 <DEGREE>
+SUB_SPACECRAFT_LONGITUDE  = 262.48035 <DEGREE>
+PHASE_ANGLE               = "N/A" /*line of sight is off target.*/
+EMISSION_ANGLE            = "N/A" /*line of sight is off target.*/
+INCIDENCE_ANGLE           = "N/A" /*line of sight is off target.*/
+CENTRAL_BODY_DISTANCE     = 77276132. <KM>
+SC_PLANET_POSITION_VECTOR =   
+(-61305783.0<KM>, -44183251.0<KM>, -16495248.0<KM>)
+SC_PLANET_VELOCITY_VECTOR =   
+(-7.4199749<KM/S>, -7.1426398<KM/S>, -2.7577189<KM/S>)
+SC_SUN_POSITION_VECTOR    =   
+(2.4146535e+08<KM>, 7.2308214e+08<KM>, 3.0310349e+08<KM>)
+SC_SUN_VELOCITY_VECTOR    =   
+(-5.4490528<KM/S>, 10.451168<KM/S>, 4.4892541<KM/S>)
+SC_TARGET_POSITION_VECTOR =   
+(-61305783.0<KM>, -44183251.0<KM>, -16495248.0<KM>)
+SC_TARGET_VELOCITY_VECTOR =   
+(-7.4199749<KM/S>, -7.1426398<KM/S>, -2.7577189<KM/S>)
+PLANET_CENTER_POSITION_VECTOR =   
+(1.7954846e+08<KM>, 6.7820612e+08<KM>, 2.8633067e+08<KM>)
+PLANET_CENTER_VELOCITY_VECTOR =   
+(-12.854813<KM/S>, 3.3034694<KM/S>, 1.7289933<KM/S>)
+^QUBE                           = "FUV2001_082_03_25.DAT"
+OBJECT                          = QUBE
+  AXES                          = 3
+  AXIS_NAME                     = (BAND, LINE, SAMPLE)
+  CORE_ITEMS                    = (1024, 1, 132)
+  CORE_ITEM_BYTES               = 2
+  CORE_ITEM_TYPE                = MSB_UNSIGNED_INTEGER
+  CORE_BASE                     = 0.0
+  CORE_MULTIPLIER               = 1.0
+  CORE_VALID_MINIMUM            = "N/A"
+  CORE_NULL                     = -1
+  CORE_LOW_REPR_SATURATION      = "N/A"
+  CORE_LOW_INSTR_SATURATION     = "N/A"
+  CORE_HIGH_INSTR_SATURATION    = "N/A"
+  CORE_HIGH_REPR_SATURATION     = "N/A"
+  CORE_NAME                     = RAW_DATA_NUMBER
+  CORE_UNIT                     = "COUNTS/BIN"
+  BAND_BIN_CENTER               = "N/A"
+  SUFFIX_BYTES                  = 4
+  SUFFIX_ITEMS                  = (0,0,0)
+  DESCRIPTION                   = "This UVIS Qube is a 3 dimensional matrix
+    of 2 byte integers.  The Qube represents a time series of two dimensional
+    (spectral x spatial) matrices.  Each two dimensional matrix is made up of
+    counts taken by the detector during a fixed time interval.  The fixed
+    time interval is specified in the INTEGRATION_DURATION keyword.  If the
+    two dimensional matrix has a LINE magnitude of 1 then the Qube is a time
+    series of spectra.  The region of the detector in which data was taken is
+    defined by the ...CORNER keywords.
+       This object is organized so that a sequence of 1024 2-byte numbers
+    forms a horizontal line (the BAND dimension), a sequence of 1 lines
+    forms an BANDxLINE spectral-spatial matrix, and sequence of 132 of
+    these matrices, forms a (1024x1x132)  Qube.
+        The purpose of this observation is to measure the HeI 584A and HI
+    Lyman Series emissions from the interplanetary/local interstellar
+    medium, while the S/C rotates about the Z-axis."
+  UL_CORNER_LINE                = 0
+  UL_CORNER_BAND                = 0
+  LR_CORNER_LINE                = 63
+  LR_CORNER_BAND                = 1023
+  BAND_BIN                      = 16
+  LINE_BIN                      = 64
+END_OBJECT                      = QUBE
+END

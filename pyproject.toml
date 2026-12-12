@@ -10,6 +10,9 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
   "numpy >= 1.23.1",
+  "rms-filecache >= 3.0",
+  "rms-host-cassini >= 0.2.0",
+  "rms-oops >= 0.5.0",
 ]
 license = "Apache-2.0"
 authors = [
@@ -55,12 +58,16 @@ pythonpath = [
 ]
 testpaths = ["tests"]
 addopts = ["-n", "auto", "--cov=src", "--strict-markers", "--strict-config"]
-markers = []
+markers = [
+  "spice: needs the SPICE kernel database named by SPICE_SQLITE_DB_NAME",
+]
 # Surface unexpected runtime warnings as test failures. Add targeted
 # `ignore::` entries only for warnings whose remediation lives in a
 # separate planned change.
 filterwarnings = [
   "error",
+  # rms-oops's spicedb leaves its SQLite connections open (spice-marked tests only).
+  "ignore:unclosed database in <sqlite3.Connection:ResourceWarning",
 ]
 
 [tool.setuptools]
@@ -80,6 +87,7 @@ dev = [
   "coverage>=7.0",
   "mypy>=1.0",
   "openpyxl>=3.1",
+  "rms-pdsparser>=2.3.0",
   "pymarkdownlnt>=0.9.35",
   "pytest>=7.0",
   "pytest-cov>=4.0",
