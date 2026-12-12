@@ -83,10 +83,11 @@ attribution).
    `policy.describe()` (for example `1px/sub, NT 3-33`) goes into the `NT_RULE` header
    keyword.
    cubegenpy leaves the smear computation to the geometry provider, which is us. One NT
-   applies to the whole product, because TDIM is fixed per column, so we use the worst
-   integration: for each readout, measure how far the pointing moves between the start
-   and end of the integration, in detector-pixel units, using SPICE. Take the maximum
-   over all readouts.
+   applies to the whole product, because TDIM is fixed per column: for each readout, measure how far the pointing moves between the start
+   and end of the integration, in detector-pixel units, using SPICE. **Take the median
+   over the readouts (decided),** not the maximum, so that a few readouts that include
+   a slew don't multiply the size of the whole product. Those readouts are sampled
+   more coarsely than the rule asks; the largest drift is kept for the header.
 3. **Spatial sampling.** For slit row j, the FOV points are the center (0.5, j+0.5) and
    then the four corners in order around the pixel: (0, j), (1, j), (1, j+1), (0, j+1).
    Neither memo nor cubegenpy fixes this order, so it is documented in the files.
@@ -211,8 +212,9 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
 4. **Position and velocity frame:** J2000, relative to the body center.
 5. **RAM columns:** RAM_LONGITUDE, RAM_LAT_CENTRIC and RAM_LAT_GRAPHIC are dropped, so
    SC_GEOM has 22 fields.
-6. **NT rule:** cubegenpy's `SubsamplingPolicy` with its defaults (see "How the geometry
-   is computed", step 2).
+6. **NT rule:** cubegenpy's `SubsamplingPolicy` with its defaults, given the median
+   drift per integration over the readouts, not the maximum (see "How the geometry is
+   computed", step 2).
 7. **Small moons:** omit a moon whose largest projected diameter is under 0.5 pixel.
    Saturn and the named target are always kept.
 8. **No rings in view:** RING_GEOM is a zero-row table with the usual columns. "Rings in

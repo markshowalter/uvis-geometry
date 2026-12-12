@@ -19,6 +19,7 @@ from uvis_geometry.sampling import (
     Sampling,
     SubsamplingPolicy,
     pixel_uv,
+    readout_smear,
     smear_pixels,
     time_fractions,
     time_grid,
@@ -112,9 +113,37 @@ def test_smear_across_the_slit() -> None:
     obs = _obs(frame=frame)
     # Exact up to the tangent projection of the flat FOV.
     assert smear_pixels(obs) == pytest.approx(4.5, rel=1.e-4)
+    assert readout_smear(obs) == pytest.approx([4.5] * 4, rel=1.e-4)
     sampling = Sampling.for_observation(obs)
     assert sampling.nt == 6
     assert sampling.smear == pytest.approx(4.5, rel=1.e-4)
+    assert sampling.max_smear == pytest.approx(4.5, rel=1.e-4)
+
+
+def test_median_ignores_a_slew() -> None:
+    # A steady drift of 0.1 slit width per second. Six readouts last 1 s and drift 0.1
+    # pixel; the last two last 300 s, as if they spanned a slew, and drift 30 pixels.
+    cadence = oops.cadence.Sequence([100. + 12. * n for n in range(8)],
+                                    [1.] * 6 + [300.] * 2)
+    frame = oops.frame.SpinFrame(0., 0.1 * SLIT, 100., 'y', 'J2000')
+    fov = oops.fov.FlatFOV((SLIT, ROW), (1, 8))
+    obs = oops.observation.TimedImage(('v', 'ut'), cadence=cadence, fov=fov,
+                                      path='SSB', frame=frame)
+    drifts = readout_smear(obs)
+    assert drifts[:6] == pytest.approx([0.1] * 6, rel=1.e-3)
+    assert drifts[6:] == pytest.approx([30.] * 2, rel=1.e-2)
+    assert smear_pixels(obs) == pytest.approx(0.1, rel=1.e-3)
+    sampling = Sampling.for_observation(obs)
+    assert sampling.nt == 3
+    assert sampling.smear == pytest.approx(0.1, rel=1.e-3)
+    assert sampling.max_smear == pytest.approx(30., rel=1.e-2)
+
+
+def test_unmeasurable_drift_is_infinite() -> None:
+    # Half a turn during each 10 s integration points the line of sight backward.
+    frame = oops.frame.SpinFrame(0., np.pi / 10., 100., 'y', 'J2000')
+    drifts = readout_smear(_obs(frame=frame))
+    assert np.all(np.isinf(drifts))
 
 
 def test_smear_along_the_slit() -> None:
@@ -233,7 +262,7 @@ def test_chunks_rejects(bad: Any) -> None:
     ('EUV2012_242_00_39', 3),       # Saturn, slow drift
     ('EUV2002_198_03_26', 3),       # 1 s integrations
     ('EUV2004_018_01_12', 11),      # 9.4 pixels of smear
-    ('EUV2013_047_09_33', 33),      # the last readout includes a slew: capped
+    ('EUV2013_047_09_33', 3),       # only the last readout includes a slew
 ])
 def test_sampling_with_spice(name: str, nt: int) -> None:
     (product,) = load_product(LABELS / f'{name}.LBL')

@@ -39,4 +39,4 @@
 .. automodule:: uvis_geometry.sampling
     :member-order: bysource
     :members: DEFAULT_POLICY, PIXEL_POINTS, MAX_POINTS_PER_CHUNK, Sampling, pixel_uv,
-        smear_pixels, time_fractions, time_grid
+        readout_smear, smear_pixels, time_fractions, time_grid

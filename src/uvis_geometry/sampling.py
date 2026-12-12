@@ -16,7 +16,10 @@ NumPy shape ``(NT, NZ, NYG, 5)``:
 
 NT comes from cubegenpy's :class:`SubsamplingPolicy` with its default settings: sample
 points at most one pixel apart along the smear track, at least 3 and at most 33. The
-smear is measured from SPICE pointing by :func:`smear_pixels`.
+smear it is given is the median over the readouts of the pointing drift during each
+integration, measured from SPICE pointing by :func:`readout_smear`. Readouts that drift
+more than that, such as those that include a slew, are sampled more coarsely than the
+rule asks; :attr:`Sampling.max_smear` records the worst of them.
 
 A :class:`Sampling` holds the meshgrid and the time array that, passed to
 :class:`oops.Backplane`, produce backplanes of exactly that NumPy shape. Long products
@@ -43,6 +46,7 @@ __all__ = [
     'Sampling',
     'SubsamplingPolicy',
     'pixel_uv',
+    'readout_smear',
     'smear_pixels',
     'time_fractions',
     'time_grid',
@@ -125,21 +129,22 @@ def pixel_uv(nyg: int) -> np.ndarray:
     return uv
 
 
-def smear_pixels(obs: _Observation) -> float:
-    """The largest pointing drift during any one integration, in detector pixels.
+def readout_smear(obs: _Observation) -> np.ndarray:
+    """The pointing drift during each integration, in detector pixels.
 
     For each readout, the lines of sight of the window's first row, middle and last row
     (at mid-slit) are taken at the start of the integration and located again in the
     FOV at its end. The drift of each is measured separately across the slit (in slit
-    widths) and along it (in rows); the larger of the two is the smear for that point.
-    The result is the maximum over the three points and every readout. Rotation about
-    the boresight is caught by the two end rows.
+    widths) and along it (in rows); the smear of the readout is the largest of these
+    six values. Rotation about the boresight is caught by the two end rows.
 
     Parameters:
         obs: The geometry observation of the window, whose FOV has one pixel per row.
 
     Returns:
-        The smear in pixels, zero or more.
+        A float64 array of shape ``(NZ,)``, zero or more. A drift that cannot be
+        measured, because a line of sight turned 90 degrees or more from the boresight
+        and so cannot be projected back into the FOV, is infinite.
     """
 
     fov = obs.fov
@@ -150,11 +155,33 @@ def smear_pixels(obs: _Observation) -> float:
     xform0 = obs.frame.transform_at_time(oops.Scalar(times[0][:, np.newaxis]))
     xform1 = obs.frame.transform_at_time(oops.Scalar(times[1][:, np.newaxis]))
 
+    nz = len(times[0])
     los = fov.los_from_uv(uv0)                            # instrument frame at start
-    los_j2000 = xform0.unrotate(los)                      # shape (NZ, 3)
-    uv1 = fov.uv_from_los(xform1.rotate(los_j2000))       # where it is at the end
+    los1 = xform1.rotate(xform0.unrotate(los))            # the same direction at the end
+    uv1 = fov.uv_from_los(los1)                           # where it is in the FOV
     drift = np.abs(np.asarray(uv1.vals) - np.asarray(uv0.vals))
-    return float(drift.max()) if drift.size else 0.
+    drift = np.broadcast_to(drift, (nz, 3, 2)).reshape(nz, 6).max(axis=1)
+
+    # The FOV looks along +z; a direction that has turned to z <= 0 cannot be projected.
+    behind = np.broadcast_to(np.asarray(los1.vals)[..., 2] <= 0., (nz, 3)).any(axis=1)
+    return np.where(behind | ~np.isfinite(drift), np.inf, drift)
+
+
+def smear_pixels(obs: _Observation) -> float:
+    """The median over the readouts of the pointing drift during each integration.
+
+    This is the smear given to the NT policy. The median, unlike the maximum, is not
+    raised by a few readouts that include a slew.
+
+    Parameters:
+        obs: The geometry observation of the window, whose FOV has one pixel per row.
+
+    Returns:
+        The smear in detector pixels, zero or more; infinite only if more than half of
+        the readouts drift too far to measure.
+    """
+
+    return float(np.median(readout_smear(obs)))
 
 
 def _check_positive(name: str, value: int) -> None:
@@ -171,7 +198,11 @@ class Sampling:
     Attributes:
         obs: The geometry observation of the window.
         nt: The number of time samples per integration (NT).
-        smear: The smear in pixels from which NT was chosen.
+        smear: The smear in pixels from which NT was chosen: the median over the
+            readouts of :func:`readout_smear`.
+        max_smear: The largest smear of any readout, in pixels. Where it exceeds
+            :attr:`smear`, those readouts are sampled more coarsely than the NT rule
+            asks.
         nt_rule: The policy's one-line description, for the NT_RULE header keyword.
         times: TIME_ET, shape ``(NT, NZ)``.
         uv: The FOV coordinates of the sample points, shape ``(NYG, 5, 2)``.
@@ -180,6 +211,7 @@ class Sampling:
     obs: _Observation
     nt: int
     smear: float
+    max_smear: float
     nt_rule: str
     times: np.ndarray = field(repr=False)
     uv: np.ndarray = field(repr=False)
@@ -203,11 +235,12 @@ class Sampling:
             NTOutOfRange: If `nt` is outside the policy's limits.
         """
 
-        smear = smear_pixels(obs)
+        drifts = readout_smear(obs)
+        smear = float(np.median(drifts))
         nt = policy.recommend(smear) if nt is None else policy.validate(nt)
         nyg = int(np.ravel(obs.fov.uv_shape.vals)[1])
-        return Sampling(obs, nt, smear, policy.describe(), time_grid(obs.cadence, nt),
-                        pixel_uv(nyg))
+        return Sampling(obs, nt, smear, float(drifts.max()), policy.describe(),
+                        time_grid(obs.cadence, nt), pixel_uv(nyg))
 
     @property
     def nz(self) -> int:
