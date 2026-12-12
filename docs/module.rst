@@ -32,3 +32,11 @@
     :member-order: bysource
     :members:
     :show-inheritance:
+
+``uvis_geometry.sampling``
+--------------------------
+
+.. automodule:: uvis_geometry.sampling
+    :member-order: bysource
+    :members: DEFAULT_POLICY, PIXEL_POINTS, MAX_POINTS_PER_CHUNK, Sampling, pixel_uv,
+        smear_pixels, time_fractions, time_grid

@@ -88,7 +88,9 @@ attribution).
    and end of the integration, in detector-pixel units, using SPICE. Take the maximum
    over all readouts.
 3. **Spatial sampling.** For slit row j, the FOV points are the center (0.5, j+0.5) and
-   the four corners (0, j), (1, j), (0, j+1), (1, j+1). Together with the times this
+   then the four corners in order around the pixel: (0, j), (1, j), (1, j+1), (0, j+1).
+   Neither memo nor cubegenpy fixes this order, so it is documented in the files.
+   Together with the times this
    gives a meshgrid and time array that broadcast to the NumPy shape (NT, NZ, NYG, 5),
    which is FITS TDIM `(5,NYG,NZ,NT)`. Compute in chunks of Z so memory stays bounded;
    some cubes have NZ in the thousands.
@@ -185,7 +187,7 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
    - `EUV2002_198_03_26` (BAND_BIN=512)
    - one product with two windows and one with three
    - a one-line cube
-3. **Sampling.** The time grid, the NT policy and the five-point meshgrid. Unit tests
+3. **Sampling** (done). The time grid, the NT policy and the five-point meshgrid. Unit tests
    check the shapes and the ordering (FITS against NumPy).
 4. **Calculators.** `general_geom`, then `body_geom`, `ring_geom`, `sc_geom`, then the
    custom quantities. Each is tested against analytic cases and, for the sample, against

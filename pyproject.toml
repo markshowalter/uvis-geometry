@@ -143,6 +143,8 @@ ignore_missing_imports = true
 target-version = "py311"
 line-length = 90
 exclude = [
+  # A verbatim copy of cubegenpy's NT policy; it keeps cubegenpy's own style.
+  "src/uvis_geometry/_subsampling.py",
 ]
 
 [tool.ruff.format]
