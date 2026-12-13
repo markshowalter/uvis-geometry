@@ -193,9 +193,13 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
    check the shapes and the ordering (FITS against NumPy).
 4. **Calculators** (done). `bodies`, `general_geom`, `body_geom`, `ring_geom`, `sc_geom`
    and `geometry`, which assembles the tables. Tested against independent ray-tracing
-   in a toy Saturn system built without SPICE (`tests/toy_system.py`), and with SPICE on
-   the sample products. No Geometer values for the Titan sample were available, so that
-   comparison is still to do.
+   in a toy Saturn system built without SPICE (`tests/toy_system.py`), with SPICE on
+   the sample products, and against Geometer's file for the Titan sample
+   (`tests/test_geometer.py`, which runs when `UVIS_GEOMETER_TITAN` names that file).
+   At Geometer's sample times, pixel RA and DEC agree to 0.08 arcsec (median); Titan
+   latitude, longitude, emission and incidence to about 0.04 degrees; phase to 0.0006
+   degrees; sub-spacecraft and sub-solar points to 0.001 degrees; altitude to 0.03 km;
+   and Saturn's position and velocity to 0.1 km and 0.0001 km/s.
 5. **Writer and KERNELS** (done). `kernels.py` and `writer.py`. Every file gets CHECKSUM
    and DATASUM keywords, is written to a temporary file, read back and verified by
    astropy, then renamed into place. A round-trip test reads the file back and compares
@@ -273,8 +277,23 @@ items to raise with K.-M. Aye. Each definition is also documented in its module.
    know that the vendored copy of the workbook is in a public repository.
 4. **Slews and NT:** NT comes from the median drift per readout, so readouts that span a
    slew are sampled more coarsely than the rule asks; the largest drift is recorded.
-5. **Geometer comparison:** no Geometer values for the Titan sample were available, so
-   the planned comparison is still to do.
+5. **Geometer comparison** (done; see phase 4). It raised these points:
+   - **Times:** Geometer's sample times for the Titan sample begin 171.26 s before the
+     label's START_TIME, though its own header's OBS_ET equals START_TIME. Ours start at
+     START_TIME. Which is right is a question for Aye.
+   - **Corner order:** Geometer's five points are the center and then (1,1), (0,1),
+     (0,0), (1,0) in (u, v). Ours go round the same way but start at (0,0). We could
+     adopt Geometer's order for continuity (item 1).
+   - **Spacecraft vectors:** Geometer stores Saturn relative to the spacecraft, for the
+     target's row too. Ours follow the memo: the spacecraft relative to each body.
+   - **Target direction:** Geometer's target RA and DEC omit stellar aberration, though
+     its pixel RA and DEC include it, so its target centers are 1.7 arcsec off its own
+     pixel grid. That probably explains the 0.04-degree latitude and longitude
+     differences. Ours include aberration in both.
+   - **RAYHEIGHT:** Geometer's is negative on the disk and off by up to 120 km at a few
+     time samples; ours agrees with a direct calculation to 0.2 km.
+   - **Not comparable:** Geometer's solar hour angle and ring radii are empty, and its
+     ring azimuth (PHI), RAM columns and SATURN_LOCAL_TIME have no counterpart here.
 6. **File sizes:** the long products make large files, 156 MB for EUV2002_198_03_26
    (NZ 3232) and 226 MB for EUV2004_018_01_12 (NZ 1279, NT 11), against 1.5 MB for the
    Titan sample. The pilot run should estimate the total for the archive before the full
