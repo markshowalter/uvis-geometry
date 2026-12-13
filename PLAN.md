@@ -165,6 +165,7 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
   | `IMG_XMIN`, `IMG_XMAX`, `IMG_YMIN`, `IMG_YMAX`, `IMG_XBIN`, `IMG_YBIN` | window and binning, with the same names and meanings as the memo's primary header |
   | `NZ`, `NYG`, `NT` | backplane dimensions (NYG = IMG_YMAX - IMG_YMIN + 1, unbinned) |
   | `NT_RULE` | cubegenpy `SubsamplingPolicy.describe()` |
+  | `SMEAR`, `MAXSMEAR` | median and largest smear per readout in pixels; NT comes from the median (added in phase 5) |
   | `KERNASOF` | kernel `asof` date, `2026-12-12` |
   | `UVGEOVER`, `OOPSVER`, `HOSTVER` | versions of uvis-geometry, rms-oops and rms-host-cassini |
   | `SRCLABEL` | source label path relative to the volume root |
@@ -195,8 +196,11 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
    in a toy Saturn system built without SPICE (`tests/toy_system.py`), and with SPICE on
    the sample products. No Geometer values for the Titan sample were available, so that
    comparison is still to do.
-5. **Writer and KERNELS.** Run astropy `verify`, plus `fitsverify` if it's available.
-   A round-trip test reads the file back and compares it with the in-memory arrays.
+5. **Writer and KERNELS** (done). `kernels.py` and `writer.py`. Every file gets CHECKSUM
+   and DATASUM keywords, is written to a temporary file, read back and verified by
+   astropy, then renamed into place. A round-trip test reads the file back and compares
+   it with the in-memory arrays. `fitsverify` isn't installed here, so it hasn't been
+   run.
 6. **Driver.** CLI, multiprocessing, manifest, logging, resume.
 7. **Pilot run.** One full volume. Benchmark the time per product against NZ and the
    number of bodies, check the output size, and spot-check plots of the backplanes.
@@ -271,6 +275,10 @@ items to raise with K.-M. Aye. Each definition is also documented in its module.
    slew are sampled more coarsely than the rule asks; the largest drift is recorded.
 5. **Geometer comparison:** no Geometer values for the Titan sample were available, so
    the planned comparison is still to do.
-6. **Ring angles in the toy tests:** in the SPICE-free toy system OOPS masks the ring
+6. **File sizes:** the long products make large files, 156 MB for EUV2002_198_03_26
+   (NZ 3232) and 226 MB for EUV2004_018_01_12 (NZ 1279, NT 11), against 1.5 MB for the
+   Titan sample. The pilot run should estimate the total for the archive before the full
+   run.
+7. **Ring angles in the toy tests:** in the SPICE-free toy system OOPS masks the ring
    azimuth, emission, incidence, elevations, hour angle and phase, so those are checked
    only for consistency on a real product, with SPICE.

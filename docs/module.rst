@@ -82,3 +82,17 @@
 .. automodule:: uvis_geometry.geometry
     :member-order: bysource
     :members:
+
+``uvis_geometry.kernels``
+-------------------------
+
+.. automodule:: uvis_geometry.kernels
+    :member-order: bysource
+    :members:
+
+``uvis_geometry.writer``
+------------------------
+
+.. automodule:: uvis_geometry.writer
+    :member-order: bysource
+    :members:

@@ -9,6 +9,7 @@ description = "Geometry tools for Cassini UVIS observations."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+  "astropy >= 6.0",
   "numpy >= 1.23.1",
   "rms-filecache >= 3.0",
   "rms-host-cassini >= 0.2.0",
@@ -83,7 +84,6 @@ write_to = "src/uvis_geometry/_version.py"
 
 [project.optional-dependencies]
 dev = [
-  "astropy>=6.0",
   "coverage>=7.0",
   "mypy>=1.0",
   "openpyxl>=3.1",

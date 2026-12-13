@@ -126,6 +126,11 @@ def toy_saturn() -> Iterator[None]:
         _clear_backplane_caches()
 
 
+#: The PRODUCT_ID and SPICE kernel names recorded in the toy product's subfields.
+PRODUCT_ID = 'EUV2099_001_00_00'
+KERNELS = ('naif0012.tls', 'cas00172.tsc', 'cas_v44.tf', 'sat441.bsp', '13043_13048ra.bc')
+
+
 def toy_product(elevation_deg: float = 0., *, nz: int = 4, ymin: int = 0,
                 ymax: int = 63, target: str = 'SATURN',
                 frame: Any = None) -> WindowObservation:
@@ -150,7 +155,9 @@ def toy_product(elevation_deg: float = 0., *, nz: int = 4, ymin: int = 0,
         fov = oops.fov.SliceFOV(fov, (0, ymin), (1, window.nyg))
     if frame is None:
         frame = oops.frame.Cmatrix(instrument_cmatrix(elevation_deg), 'J2000')
-    subfields: dict[str, Any] = {'target': target, 'window': window}
+    subfields: dict[str, Any] = {'target': target, 'window': window, 'detector': 'EUV',
+                                 'label_dict': {'PRODUCT_ID': PRODUCT_ID},
+                                 'spice_kernels': list(KERNELS)}
     obs = oops.observation.TimedImage(('v', 'ut'), cadence=cadence, fov=fov,
                                       path=_fixed(spacecraft_position(elevation_deg)),
                                       frame=frame, **subfields)
