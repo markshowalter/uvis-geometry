@@ -42,6 +42,21 @@ This project is in early development.
 pip install uvis-geometry
 ```
 
+## Usage
+
+The `uvis-geometry` command writes a geometry FITS file for every EUV and FUV product
+under a tree of COUVIS volumes, which can be a local directory or a URL:
+
+```bash
+uvis-geometry https://pds-rings.seti.org/holdings/volumes/COUVIS_0xxx out \
+    --volumes COUVIS_0040 --workers 4 --manifest out/run.csv --log out/run.log
+```
+
+Existing files are skipped unless `--overwrite` is given, so an interrupted run resumes
+where it stopped. `--dry-run` lists the planned files; `uvis-geometry --help` lists
+every option. The SPICE kernels come from the database that `rms-host-cassini` uses,
+named by the `SPICE_SQLITE_DB_NAME` environment variable.
+
 ## Documentation
 
 Full documentation is published at

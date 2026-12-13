@@ -205,7 +205,19 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
    astropy, then renamed into place. A round-trip test reads the file back and compares
    it with the in-memory arrays. `fitsverify` isn't installed here, so it hasn't been
    run.
-6. **Driver.** CLI, multiprocessing, manifest, logging, resume.
+6. **Driver** (done). `pipeline.py` processes one label and returns one result per
+   output file; `cli.py` is the `uvis-geometry` command (also `python -m
+   uvis_geometry`). Work goes to a pool of spawned processes one day directory at a
+   time, with only a few days queued per worker, so a slow walk over a URL doesn't
+   delay the start. Existing files are skipped unless `--overwrite` is given. A
+   single-window file is skipped without reading its label. A multi-window product is
+   read so that its windows can be checked one by one. The manifest is a CSV that is
+   appended to and flushed row by row; its columns are `MANIFEST_FIELDS`. Errors are
+   logged as one line on the console, with the traceback at DEBUG level, which the
+   `--log` file always records. The exit status is 1 if any product failed. A smoke
+   test on the first six labels of COUVIS_0040, read over HTTPS with two workers,
+   wrote four files (NZ 2718 took about 45 s per window) and hit the CK gap described
+   under "Other open items" (item 8).
 7. **Pilot run.** One full volume. Benchmark the time per product against NZ and the
    number of bodies, check the output size, and spot-check plots of the backplanes.
    Tune the Z chunk size and NT cap.
@@ -300,3 +312,14 @@ items to raise with K.-M. Aye. Each definition is also documented in its module.
 7. **Ring angles in the toy tests:** in the SPICE-free toy system OOPS masks the ring
    azimuth, emission, incidence, elevations, hour angle and phase, so those are checked
    only for consistency on a real product, with SPICE.
+8. **CK gaps at file boundaries:** the reconstructed CKs leave a few seconds uncovered
+   where one file ends and the next begins: `12179_12184ra.bc` ends at
+   2012-07-01T23:59:56 UTC and `12184_12189ra.bc` starts at 2012-07-02T00:00:00, and the
+   gap-fill CK doesn't cover the hole. A product that spans one (EUV2012_183_21_03 and
+   FUV2012_183_21_03 in COUVIS_0040) fails with `SPICE(NOFRAMECONNECT)`, so no file is
+   written. The choices are to mark the samples in the gap as NaN (or the whole
+   readout), to interpolate the pointing across gaps of a few seconds, or to leave such
+   products out. The pilot run should count how many products this affects.
+9. **OOPS console output:** OOPS prints `Limb.intercept did not converge` warnings (for
+   2 of 1.3 million rays in the smoke test) to standard output, not through `logging`,
+   so they reach the console but not the `--log` file.

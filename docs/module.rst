@@ -96,3 +96,19 @@
 .. automodule:: uvis_geometry.writer
     :member-order: bysource
     :members:
+
+``uvis_geometry.pipeline``
+--------------------------
+
+.. automodule:: uvis_geometry.pipeline
+    :member-order: bysource
+    :members:
+    :show-inheritance:
+
+``uvis_geometry.cli``
+---------------------
+
+.. automodule:: uvis_geometry.cli
+    :member-order: bysource
+    :members:
+    :show-inheritance:

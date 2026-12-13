@@ -46,6 +46,9 @@ classifiers = [
   "Operating System :: Microsoft :: Windows"
 ]
 
+[project.scripts]
+uvis-geometry = "uvis_geometry.cli:main"
+
 [project.urls]
 Homepage = "https://github.com/markshowalter/uvis-geometry"
 Documentation = "https://uvis-geometry.readthedocs.io/en/latest"
