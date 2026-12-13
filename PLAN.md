@@ -229,9 +229,12 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
     `initialize` defaults. Each file's KERNELS HDU lists the kernels used, and the
     primary header records the `asof` date.
 
-## Definitions chosen in phase 4 (to confirm)
+## Open questions
 
-The memo and the workbook leave these open; each is documented in its module.
+Choices made during the build that the memo and the workbook leave open, and other
+items to raise with K.-M. Aye. Each definition is also documented in its module.
+
+### Definitions chosen in phase 4 (to confirm)
 
 1. **Local time and hour angles** increase eastward from the antisolar meridian, so
    local time advances with time on a prograde rotator (OOPS's `'sha'` reference with
@@ -253,3 +256,21 @@ The memo and the workbook leave these open; each is documented in its module.
 8. **"Rings in view"** ignores ring points hidden behind Saturn.
 9. **Bodies:** when the target is a planet or moon of another planet (Jupiter in
    2000–2001), that planet's moons are candidates too.
+
+### Other open items
+
+1. **Corner order:** the five points are the center, then the corners in order around
+   the pixel: (0, 0), (1, 0), (1, 1), (0, 1) in (u, v). Neither memo nor cubegenpy
+   fixes it; agree it with Aye.
+2. **CALIB products:** EUV/FUV QUBEs in the CALIB data sets (mostly stellar
+   calibrations) get geometry files like the rest unless they should be skipped.
+3. **cubegenpy's workbook** needs updating for our deviations: flags as 0/1 bytes with
+   TNULL 255, no RAM columns, a zero-row RING_GEOM, and the NYG axis. Aye should also
+   know that the vendored copy of the workbook is in a public repository.
+4. **Slews and NT:** NT comes from the median drift per readout, so readouts that span a
+   slew are sampled more coarsely than the rule asks; the largest drift is recorded.
+5. **Geometer comparison:** no Geometer values for the Titan sample were available, so
+   the planned comparison is still to do.
+6. **Ring angles in the toy tests:** in the SPICE-free toy system OOPS masks the ring
+   azimuth, emission, incidence, elevations, hour angle and phase, so those are checked
+   only for consistency on a real product, with SPICE.
