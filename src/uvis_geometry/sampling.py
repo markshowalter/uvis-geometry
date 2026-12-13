@@ -56,14 +56,16 @@ __all__ = [
 DEFAULT_POLICY = SubsamplingPolicy()
 
 #: The (u, v) offsets within a pixel of the five sample points: the center, then the
-#: four corners in order around the pixel. u runs across the slit (0 to 1, the slit
-#: width); v runs along the slit, one unit per detector row.
+#: four corners in order around the pixel, starting at the upper u and upper v. This is
+#: Geometer's order, kept for continuity with the existing UVIS geometry files. u runs
+#: across the slit (0 to 1, the slit width); v runs along the slit, one unit per
+#: detector row.
 PIXEL_POINTS = np.array([
     (0.5, 0.5),     # center
-    (0.0, 0.0),     # corner at the lower u and lower v
-    (1.0, 0.0),     # corner at the upper u and lower v
     (1.0, 1.0),     # corner at the upper u and upper v
     (0.0, 1.0),     # corner at the lower u and upper v
+    (0.0, 0.0),     # corner at the lower u and lower v
+    (1.0, 0.0),     # corner at the upper u and lower v
 ])
 
 #: The default largest number of sample points (NT x NZ x NYG x 5) in one chunk.

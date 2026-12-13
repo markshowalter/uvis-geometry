@@ -94,11 +94,11 @@ def test_time_grid_keeps_full_precision() -> None:
 
 
 def test_pixel_uv() -> None:
-    assert PIXEL_POINTS.tolist() == [[0.5, 0.5], [0., 0.], [1., 0.], [1., 1.], [0., 1.]]
+    assert PIXEL_POINTS.tolist() == [[0.5, 0.5], [1., 1.], [0., 1.], [0., 0.], [1., 0.]]
     uv = pixel_uv(3)
     assert uv.shape == (3, 5, 2)
-    assert uv[0].tolist() == [[0.5, 0.5], [0., 0.], [1., 0.], [1., 1.], [0., 1.]]
-    assert uv[2].tolist() == [[0.5, 2.5], [0., 2.], [1., 2.], [1., 3.], [0., 3.]]
+    assert uv[0].tolist() == [[0.5, 0.5], [1., 1.], [0., 1.], [0., 0.], [1., 0.]]
+    assert uv[2].tolist() == [[0.5, 2.5], [1., 3.], [0., 3.], [0., 2.], [1., 2.]]
 
 
 def test_smear_of_a_fixed_pointing_is_zero() -> None:

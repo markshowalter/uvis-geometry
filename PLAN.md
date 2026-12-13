@@ -89,8 +89,8 @@ attribution).
    a slew don't multiply the size of the whole product. Those readouts are sampled
    more coarsely than the rule asks; the largest drift is kept for the header.
 3. **Spatial sampling.** For slit row j, the FOV points are the center (0.5, j+0.5) and
-   then the four corners in order around the pixel: (0, j), (1, j), (1, j+1), (0, j+1).
-   Neither memo nor cubegenpy fixes this order, so it is documented in the files.
+   then the four corners in order around the pixel: (1, j+1), (0, j+1), (0, j), (1, j).
+   This is Geometer's order (decided), kept for continuity with the existing files.
    Together with the times this
    gives a meshgrid and time array that broadcast to the NumPy shape (NT, NZ, NYG, 5),
    which is FITS TDIM `(5,NYG,NZ,NT)`. Compute in chunks of Z so memory stays bounded;
@@ -267,9 +267,9 @@ items to raise with K.-M. Aye. Each definition is also documented in its module.
 
 ### Other open items
 
-1. **Corner order:** the five points are the center, then the corners in order around
-   the pixel: (0, 0), (1, 0), (1, 1), (0, 1) in (u, v). Neither memo nor cubegenpy
-   fixes it; agree it with Aye.
+1. **Corner order** (decided): the five points are the center, then the corners in
+   order around the pixel: (1, 1), (0, 1), (0, 0), (1, 0) in (u, v), as in Geometer.
+   Neither memo nor cubegenpy fixes it; Aye should know.
 2. **CALIB products:** EUV/FUV QUBEs in the CALIB data sets (mostly stellar
    calibrations) get geometry files like the rest unless they should be skipped.
 3. **cubegenpy's workbook** needs updating for our deviations: flags as 0/1 bytes with
@@ -282,8 +282,7 @@ items to raise with K.-M. Aye. Each definition is also documented in its module.
      label's START_TIME, though its own header's OBS_ET equals START_TIME. Ours start at
      START_TIME. Which is right is a question for Aye.
    - **Corner order:** Geometer's five points are the center and then (1,1), (0,1),
-     (0,0), (1,0) in (u, v). Ours go round the same way but start at (0,0). We could
-     adopt Geometer's order for continuity (item 1).
+     (0,0), (1,0) in (u, v). We adopted it (item 1).
    - **Spacecraft vectors:** Geometer stores Saturn relative to the spacecraft, for the
      target's row too. Ours follow the memo: the spacecraft relative to each body.
    - **Target direction:** Geometer's target RA and DEC omit stellar aberration, though

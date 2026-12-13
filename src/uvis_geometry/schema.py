@@ -18,7 +18,8 @@ Dimension tokens in a column's ``tdim`` are given in **FITS order**, fastest-var
 axis first, exactly as the proposal and the cubegenpy data-definition workbook write
 them:
 
-* ``'5'``: the pixel center plus its four corners.
+* ``'5'``: the pixel center plus its four corners, in the order of
+  :data:`~uvis_geometry.sampling.PIXEL_POINTS`.
 * ``'NYG'``: the unbinned detector rows of the window, IMG_YMIN through IMG_YMAX. This
   differs from ``NY``, the binned slit axis of the science arrays.
 * ``'NZ'``: the readouts (integrations).

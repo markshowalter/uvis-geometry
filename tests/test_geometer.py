@@ -13,9 +13,6 @@ file differs from ours in layout:
 * Each row is one readout; its time axis is ordered (middle, start, end).
 * Its 64-row arrays hold the window's rows first (here 32) and -1000 after them; -1000
   also marks undefined values.
-* Its five points are the center and then the corners (1,1), (0,1), (0,0), (1,0) in
-  (u, v), where ours are the center and then (0,0), (1,0), (1,1), (0,1)
-  (:data:`GEOMETER_POINTS`).
 * Its spacecraft vectors are Saturn's position and velocity relative to the spacecraft,
   J2000; ours are the spacecraft's relative to each body.
 * Its target RA and DEC are corrected for light time only. Ours are also corrected for
@@ -44,9 +41,6 @@ from uvis_geometry.sc_geom import sc_geom_row
 
 LABEL = Path(__file__).parent / 'data' / 'labels' / 'EUV2013_047_09_33.LBL'
 GEOMETER = os.environ.get('UVIS_GEOMETER_TITAN', '')
-
-#: For each of Geometer's five points, the index of the same point in ours.
-GEOMETER_POINTS = [0, 3, 4, 1, 2]
 
 #: Geometer's time-axis order, (middle, start, end), mapped to ours, (start, middle, end).
 GEOMETER_TIMES = [1, 0, 2]
@@ -96,9 +90,9 @@ def _geometer(hdul: fits.HDUList, extname: str, name: str, nyg: int = 32) -> np.
 
 
 def _points(values: np.ndarray) -> np.ndarray:
-    """Our five-point values in Geometer's point order."""
+    """Our five-point values as floats; the point order is the same as Geometer's."""
 
-    return np.asarray(values, dtype=float)[..., GEOMETER_POINTS]
+    return np.asarray(values, dtype=float)
 
 
 def _separation(ra1: np.ndarray, dec1: np.ndarray, ra2: np.ndarray,
