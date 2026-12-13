@@ -10,10 +10,12 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
   "astropy >= 6.0",
+  "cspyce >= 2.4",
   "numpy >= 1.23.1",
   "rms-filecache >= 3.0",
   "rms-host-cassini >= 0.2.0",
   "rms-oops >= 0.5.0",
+  "scipy >= 1.10",
 ]
 license = "Apache-2.0"
 authors = [
@@ -137,8 +139,10 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = [
   "astropy.*",
+  "cspyce.*",
   "numpy.*",
   "openpyxl.*",
+  "scipy.*",
 ]
 ignore_missing_imports = true
 

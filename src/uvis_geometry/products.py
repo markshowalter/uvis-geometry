@@ -28,6 +28,8 @@ import numpy as np
 import oops
 from filecache import FCPath
 
+from .pointing import MAX_BRIDGED_GAP, bridged_frame
+
 __all__ = [
     'DETECTOR_LINES',
     'KERNEL_OPTIONS',
@@ -238,17 +240,19 @@ def full_slit_fov(fov: _FOV) -> _FOV:
     raise ProductError(f'unexpected detector FOV shape {(nu, nv)}')
 
 
-def geometry_observation(host_obs: _Observation, window: Window) -> _Observation:
+def geometry_observation(host_obs: _Observation, window: Window, *,
+                         frame: Any = None) -> _Observation:
     """The observation that samples every unbinned detector row of one window.
 
     Parameters:
         host_obs: The host's observation of this window.
         window: The window.
+        frame: The instrument frame; None for the host observation's frame.
 
     Returns:
         A TimedImage with axes ``('v', 'ut')`` and shape ``(NYG, NZ)``, with the host
-        observation's cadence, path, frame and subfields (except ``data``). It also has
-        the subfield ``window``.
+        observation's cadence, path, frame (unless `frame` is given) and subfields
+        (except ``data``). It also has the subfield ``window``.
 
     Raises:
         ProductError: If the host observation's FOV is not of the expected form.
@@ -262,11 +266,13 @@ def geometry_observation(host_obs: _Observation, window: Window) -> _Observation
                  if key != 'data'}
     subfields['window'] = window
     return oops.observation.TimedImage(('v', 'ut'), cadence=host_obs.cadence, fov=fov,
-                                       path=host_obs.path, frame=host_obs.frame,
+                                       path=host_obs.path,
+                                       frame=host_obs.frame if frame is None else frame,
                                        **subfields)
 
 
-def load_product(label_path: str | Path | FCPath) -> tuple[WindowObservation, ...]:
+def load_product(label_path: str | Path | FCPath, *,
+                 max_gap: float = MAX_BRIDGED_GAP) -> tuple[WindowObservation, ...]:
     """The observations of every window of one UVIS EUV or FUV product.
 
     The Cassini UVIS host is initialized with :data:`KERNEL_OPTIONS` the first time this
@@ -274,8 +280,13 @@ def load_product(label_path: str | Path | FCPath) -> tuple[WindowObservation, ..
     loads whatever SPICE kernels the product needs. Only the label is read, never the
     data file.
 
+    If the C kernels leave a gap near the product's time span, the geometry
+    observations use a :class:`~uvis_geometry.pointing.BridgedFrame`, which interpolates
+    the pointing across gaps of up to `max_gap` seconds and masks it in longer ones.
+
     Parameters:
         label_path: The path or URL of the PDS3 label.
+        max_gap: The longest gap in the C-kernel coverage, in seconds, to bridge.
 
     Returns:
         One :class:`WindowObservation` per window, in label order.
@@ -306,12 +317,14 @@ def load_product(label_path: str | Path | FCPath) -> tuple[WindowObservation, ..
         raise ProductError(f'{name}: the label defines {len(windows)} windows but the '
                            f'host returned {len(host_observations)}')
 
+    # Every window has the same cadence and frame, so one frame serves them all.
+    frame = bridged_frame(host_observations[0], max_gap=max_gap)
     products = []
     for (window, host_obs) in zip(windows, host_observations, strict=True):
         line_window = tuple(host_obs.subfields['line_window'])
         if line_window != window.line_window:
             raise ProductError(f'{name}: host line window {line_window} does not '
                                f'match the label {window.line_window}')
-        products.append(WindowObservation(window, host_obs,
-                                          geometry_observation(host_obs, window)))
+        products.append(WindowObservation(
+            window, host_obs, geometry_observation(host_obs, window, frame=frame)))
     return tuple(products)

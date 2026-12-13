@@ -51,6 +51,7 @@ later, so the column definitions must match its v0.5 data-definition workbook ex
 | `schema.py` | Single source of truth for every column: TTYPE, TFORM kind, TDIM pattern, TUNIT, min/max and description. Ideally generated from, or checked against, cubegenpy's workbook. |
 | `walker.py` | Walk one or more roots (local path or `https://…` through `rms-filecache` `FCPath`), choose volumes with a filter, yield `EUV*`/`FUV*` `.LBL` paths under `DATA/` in a stable order. Maps each input to its output path(s). |
 | `products.py` | Label to OOPS observation(s): `CassiniUVIS.from_file(..., astrometry=True, enclose=False)`, assigning the window suffix (A, B, C) and building the window metadata (IMG_YMIN/YMAX/YBIN and so on). For each window, builds an unbinned geometry observation (a `TimedImage` with one row per detector line, even for one-line cubes) that the backplanes are computed on. Rejects anything that isn't a QUBE, with a logged reason. |
+| `pointing.py` | Gaps in the C-kernel coverage (decided): where the CKs don't cover a product's span (with a 20-s margin), its geometry observations use a `BridgedFrame` instead of the host's SPICE frame. It returns the SPICE pointing exactly where covered, interpolates across gaps of up to 10 s with a rotation spline fitted to 1-s samples from the 5 s on each side, and masks the pointing in longer gaps, so those samples are NaN (flags 255). Readouts with masked pointing are left out of the smear median. |
 | `sampling.py` | Time grid: TIME_ET[NZ, NT] = start + z·stride + frac_k·texp. NT from cubegenpy's `SubsamplingPolicy` (default rule), with `describe()` recorded as `NT_RULE`. Computes the smear in pixels that the policy takes as input. The five-point (center plus four corners) meshgrid along the slit. Chunking along Z. |
 | `bodies.py` | Body selection (decided). Saturn and the named target are always included. Every other moon, classical or small, is included only if it crosses the swept FOV **and** its largest projected diameter is at least 0.5 pixel; otherwise it is omitted. "Largest projected diameter" is the maximum over all (NZ, NT) sample times of `Backplane.body_diameter_in_pixels(body, axis='max')`: the body's enclosing radius at its light-time-corrected distance, in units of the smaller angular dimension of an unbinned pixel. The same body list is used for SC_GEOM and BODY_GEOM. A cheap pre-pass from body-center directions and angular radii against the swept slit polygon does the FOV test first. |
 | `sc_geom.py` | Per-body quantities on the (NZ, NT) grid: sub-spacecraft and sub-solar latitude (centric and graphic) and longitude, altitude, spacecraft position and velocity relative to the body center in the J2000 frame (VX/VY/VZ_SC in km, VEL_X/Y/Z_SC_RATE in km/s; the body's position is taken at the time light left it, i.e. corrected for light travel time), CENTER_RA/DEC, CENTER_PHASE_ANGLE, SUB_SC_LOCAL_TIME, PROJECTED_DIAMETER, CENTER_Y/Z, FULLY_INSIDE_FLAG. |
@@ -217,7 +218,8 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
    `--log` file always records. The exit status is 1 if any product failed. A smoke
    test on the first six labels of COUVIS_0040, read over HTTPS with two workers,
    wrote four files (NZ 2718 took about 45 s per window) and hit the CK gap described
-   under "Other open items" (item 8).
+   under "Other open items" (item 8). With `pointing.py` added, a resumed run skipped
+   those four and wrote the two that had failed.
 7. **Pilot run.** One full volume. Benchmark the time per product against NZ and the
    number of bodies, check the output size, and spot-check plots of the backplanes.
    Tune the Z chunk size and NT cap.
@@ -312,14 +314,15 @@ items to raise with K.-M. Aye. Each definition is also documented in its module.
 7. **Ring angles in the toy tests:** in the SPICE-free toy system OOPS masks the ring
    azimuth, emission, incidence, elevations, hour angle and phase, so those are checked
    only for consistency on a real product, with SPICE.
-8. **CK gaps at file boundaries:** the reconstructed CKs leave a few seconds uncovered
-   where one file ends and the next begins: `12179_12184ra.bc` ends at
-   2012-07-01T23:59:56 UTC and `12184_12189ra.bc` starts at 2012-07-02T00:00:00, and the
-   gap-fill CK doesn't cover the hole. A product that spans one (EUV2012_183_21_03 and
-   FUV2012_183_21_03 in COUVIS_0040) fails with `SPICE(NOFRAMECONNECT)`, so no file is
-   written. The choices are to mark the samples in the gap as NaN (or the whole
-   readout), to interpolate the pointing across gaps of a few seconds, or to leave such
-   products out. The pilot run should count how many products this affects.
+8. **CK gaps** (decided): the reconstructed CKs leave a few seconds uncovered where one
+   file ends and the next begins: `12179_12184ra.bc` ends at 2012-07-01T23:59:56 UTC
+   and `12184_12189ra.bc` starts at 2012-07-02T00:00:00, and the gap-fill CK doesn't
+   cover the hole. A product that spanned one (EUV2012_183_21_03 and FUV2012_183_21_03
+   in COUVIS_0040) failed with `SPICE(NOFRAMECONNECT)`. Now the pointing is
+   interpolated across gaps of up to 10 s, and the samples inside longer gaps are NaN
+   (see `pointing.py`). Neither is flagged in the file. The pilot run should count
+   the products with bridged and masked gaps; the manifest could record them. Aye
+   should know.
 9. **OOPS console output:** OOPS prints `Limb.intercept did not converge` warnings (for
    2 of 1.3 million rays in the smoke test) to standard output, not through `logging`,
    so they reach the console but not the `--log` file.

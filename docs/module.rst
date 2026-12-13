@@ -33,6 +33,14 @@
     :members:
     :show-inheritance:
 
+``uvis_geometry.pointing``
+--------------------------
+
+.. automodule:: uvis_geometry.pointing
+    :member-order: bysource
+    :members:
+    :show-inheritance:
+
 ``uvis_geometry.sampling``
 --------------------------
 

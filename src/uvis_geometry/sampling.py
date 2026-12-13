@@ -48,6 +48,7 @@ __all__ = [
     'pixel_uv',
     'readout_smear',
     'smear_pixels',
+    'smear_statistics',
     'time_fractions',
     'time_grid',
 ]
@@ -146,7 +147,9 @@ def readout_smear(obs: _Observation) -> np.ndarray:
     Returns:
         A float64 array of shape ``(NZ,)``, zero or more. A drift that cannot be
         measured, because a line of sight turned 90 degrees or more from the boresight
-        and so cannot be projected back into the FOV, is infinite.
+        and so cannot be projected back into the FOV, is infinite. A readout whose
+        pointing is undefined at its start or end (inside a long gap in the C kernels;
+        see :mod:`~uvis_geometry.pointing`) is NaN.
     """
 
     fov = obs.fov
@@ -166,7 +169,26 @@ def readout_smear(obs: _Observation) -> np.ndarray:
 
     # The FOV looks along +z; a direction that has turned to z <= 0 cannot be projected.
     behind = np.broadcast_to(np.asarray(los1.vals)[..., 2] <= 0., (nz, 3)).any(axis=1)
-    return np.where(behind | ~np.isfinite(drift), np.inf, drift)
+    drift = np.where(behind | ~np.isfinite(drift), np.inf, drift)
+    undefined = np.asarray(xform0.matrix.mask) | np.asarray(xform1.matrix.mask)
+    undefined = np.broadcast_to(undefined, (nz, 1)).any(axis=1)
+    return np.where(undefined, np.nan, drift)
+
+
+def smear_statistics(drifts: np.ndarray) -> tuple[float, float]:
+    """The median and largest of the readout drifts, ignoring the undefined ones.
+
+    Parameters:
+        drifts: The drifts, as :func:`readout_smear` returns them.
+
+    Returns:
+        ``(median, maximum)``; both 0 if no drift is defined.
+    """
+
+    defined = drifts[~np.isnan(drifts)]
+    if not len(defined):
+        return (0., 0.)
+    return (float(np.median(defined)), float(defined.max()))
 
 
 def smear_pixels(obs: _Observation) -> float:
@@ -180,10 +202,11 @@ def smear_pixels(obs: _Observation) -> float:
 
     Returns:
         The smear in detector pixels, zero or more; infinite only if more than half of
-        the readouts drift too far to measure.
+        the readouts drift too far to measure. Readouts whose pointing is undefined
+        are ignored.
     """
 
-    return float(np.median(readout_smear(obs)))
+    return smear_statistics(readout_smear(obs))[0]
 
 
 def _check_positive(name: str, value: int) -> None:
@@ -237,11 +260,10 @@ class Sampling:
             NTOutOfRange: If `nt` is outside the policy's limits.
         """
 
-        drifts = readout_smear(obs)
-        smear = float(np.median(drifts))
+        (smear, max_smear) = smear_statistics(readout_smear(obs))
         nt = policy.recommend(smear) if nt is None else policy.validate(nt)
         nyg = int(np.ravel(obs.fov.uv_shape.vals)[1])
-        return Sampling(obs, nt, smear, float(drifts.max()), policy.describe(),
+        return Sampling(obs, nt, smear, max_smear, policy.describe(),
                         time_grid(obs.cadence, nt), pixel_uv(nyg))
 
     @property

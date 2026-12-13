@@ -12,6 +12,7 @@ import pytest
 from pdsparser import Pds3Label
 
 from uvis_geometry import products
+from uvis_geometry.pointing import MAX_BRIDGED_GAP
 from uvis_geometry.products import (
     DETECTOR_LINES,
     KERNEL_OPTIONS,
@@ -193,7 +194,10 @@ def test_geometry_observation(ymin: int, ymax: int, ybin: int, one_line: bool) -
 def fake_host(monkeypatch: pytest.MonkeyPatch,
               ) -> Callable[[Any], list[dict[str, Any]]]:
     """Replace CassiniUVIS.initialize and from_file; return a function that sets the
-    observation(s) from_file returns and gives the recorded initialize calls."""
+    observation(s) from_file returns and gives the recorded initialize calls.
+
+    bridged_frame is replaced too: it returns the host observation's frame, and records
+    its calls in the attribute `bridged` of the function returned."""
     from host_cassini.oops import CassiniUVIS
 
     calls: list[dict[str, Any]] = []
@@ -206,13 +210,21 @@ def fake_host(monkeypatch: pytest.MonkeyPatch,
         assert kwargs == {'astrometry': True, 'enclose': False}
         return result[0]
 
+    bridged: list[tuple[Any, float]] = []
+
+    def bridged_frame(host_obs: Any, *, max_gap: float) -> Any:
+        bridged.append((host_obs, max_gap))
+        return host_obs.frame
+
     monkeypatch.setattr(CassiniUVIS, 'initialize', staticmethod(initialize))
     monkeypatch.setattr(CassiniUVIS, 'from_file', staticmethod(from_file))
+    monkeypatch.setattr(products, 'bridged_frame', bridged_frame)
 
     def set_result(value: Any) -> list[dict[str, Any]]:
         result[:] = [value]
         return calls
 
+    set_result.bridged = bridged                    # type: ignore[attr-defined]
     return set_result
 
 
@@ -223,6 +235,8 @@ def test_load_product_one_window(fake_host: Callable[[Any], list[dict[str, Any]]
     calls = fake_host(host)
     (product,) = load_product('EUV2012_242_00_39.LBL')
     assert calls == [dict(KERNEL_OPTIONS)]
+    assert fake_host.bridged == [(host, MAX_BRIDGED_GAP)]   # type: ignore[attr-defined]
+    assert product.obs.frame is host.frame
     assert product.window == window
     assert product.host_obs is host
     assert product.nz == 5
