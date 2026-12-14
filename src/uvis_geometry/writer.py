@@ -1,16 +1,23 @@
 ##########################################################################################
 # uvis_geometry/writer.py
 ##########################################################################################
-"""The FITS geometry file of one window: a primary header and the five tables.
+"""The FITS geometry file of one window: every HDU of the layout, with the geometry.
 
-The file holds six HDUs:
+The file holds the ten HDUs of the layout proposal, in its order
+(:data:`~uvis_geometry.schema.HDU_NAMES`):
 
-* HDU 0, a primary HDU with no data, whose header identifies the product and window
-  and records the provenance (:func:`primary_header`).
-* HDUs 1 to 4, SC_GEOM, BODY_GEOM, GENERAL_GEOM and RING_GEOM: binary tables laid out
+* HDU 0, the primary HDU. Its header identifies the product and window and records the
+  provenance (:func:`primary_header`). It has no data: the calibrated cube comes later.
+* HDUs 1 to 3, RAW_COUNTS, CAL_FACTOR and BACKGROUND: image extensions with no data
+  (:func:`science_hdu`).
+* HDUs 4 to 7, SC_GEOM, BODY_GEOM, GENERAL_GEOM and RING_GEOM: binary tables laid out
   exactly as :mod:`uvis_geometry.schema` defines them. RING_GEOM has zero rows when no
   rings are in view, and its header keyword RINGS says which.
-* HDU 5, KERNELS: an ASCII table of the SPICE kernels used.
+* HDU 8, KERNELS: an ASCII table of the SPICE kernels used.
+* HDU 9, WAVELENGTH: an image extension with no data.
+
+The primary header's PIPESTAT keyword is ``'GEOMETRY_ONLY'``, as in cubegenpy's
+skeleton files, to say that the science arrays are still to be filled.
 
 Files are written atomically (:func:`write_hdus`): to a temporary file beside the
 target, which is read back and verified before it is renamed into place, so an
@@ -39,6 +46,7 @@ __all__ = [
     'geometry_hdus',
     'kernels_hdu',
     'primary_header',
+    'science_hdu',
     'table_hdu',
     'write_geometry',
     'write_hdus',
@@ -104,6 +112,7 @@ def primary_header(product: WindowObservation, geometry: Geometry, *, filename: 
                          'rms-host-cassini version')
     header['SRCLABEL'] = (srclabel, 'source label path in its volume')
     header['DATE'] = (date.strftime('%Y-%m-%dT%H:%M:%S'), 'UTC time file was written')
+    header['PIPESTAT'] = (schema.GEOMETRY_ONLY, 'science arrays not yet filled')
     return fits.Header(header.cards)
 
 
@@ -198,6 +207,32 @@ def _big_endian(hdu: fits.BinTableHDU, columns: Sequence[fits.Column],
     return result
 
 
+def science_hdu(definition: schema.ScienceHDU, header: fits.Header | None = None,
+                ) -> fits.PrimaryHDU | fits.ImageHDU:
+    """A science HDU with no data.
+
+    Parameters:
+        definition: The HDU's definition.
+        header: For the primary HDU, the header from :func:`primary_header`.
+
+    Returns:
+        A primary HDU for HDU 0, otherwise an image extension named for the HDU. Its
+        header carries the definition's keywords and a COMMENT card describing the
+        array, which is to be filled later.
+    """
+
+    hdu: fits.PrimaryHDU | fits.ImageHDU
+    if definition.index == 0:
+        hdu = fits.PrimaryHDU(header=header)
+    else:
+        hdu = fits.ImageHDU(name=definition.extname)
+    for (keyword, value, comment) in definition.keywords:
+        hdu.header[keyword] = (value, comment)
+    shape = ', '.join(definition.shape)
+    hdu.header['COMMENT'] = f'{definition.description}, ({shape}); not yet filled'
+    return hdu
+
+
 def kernels_hdu(filenames: Sequence[str]) -> fits.TableHDU:
     """The KERNELS ASCII-table HDU.
 
@@ -230,7 +265,8 @@ def geometry_hdus(product: WindowObservation, geometry: Geometry, *, filename: s
         date: The time the file is written, in UTC; None for now.
 
     Returns:
-        The primary HDU, then SC_GEOM, BODY_GEOM, GENERAL_GEOM, RING_GEOM and KERNELS.
+        The HDUs named in :data:`~uvis_geometry.schema.HDU_NAMES`, in that order. The
+        science HDUs have no data.
 
     Raises:
         WriterError: If a table does not match the schema.
@@ -238,18 +274,21 @@ def geometry_hdus(product: WindowObservation, geometry: Geometry, *, filename: s
 
     header = primary_header(product, geometry, filename=filename, srclabel=srclabel,
                             date=date)
-    hdus = fits.HDUList([fits.PrimaryHDU(header=header)])
     dims = geometry.sampling.dims
+    hdus: dict[str, fits.PrimaryHDU | fits.ImageHDU | fits.BinTableHDU
+               | fits.TableHDU] = {}
+    for definition in schema.SCIENCE_HDUS:
+        hdus[definition.extname] = science_hdu(definition, header)
     for table in schema.TABLES:
         if table is schema.KERNELS:
-            hdus.append(kernels_hdu(product.host_obs.subfields['spice_kernels']))
+            hdus[table.extname] = kernels_hdu(product.host_obs.subfields['spice_kernels'])
             continue
         hdu = table_hdu(table, geometry.tables[table.extname], dims)
         if table is schema.RING_GEOM:
             hdu.header['RINGS'] = (geometry.rings,
                                    f'rings in view within {RING_LIMIT:.0f} km')
-        hdus.append(hdu)
-    return hdus
+        hdus[table.extname] = hdu
+    return fits.HDUList([hdus[name] for name in schema.HDU_NAMES])
 
 
 def write_hdus(path: str | Path, hdus: fits.HDUList) -> Path:

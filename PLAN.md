@@ -1,20 +1,30 @@
 # Plan: UVIS geometry pipeline
 
 Goal: walk the Cassini UVIS PDS3 archive (`COUVIS_0001` through `COUVIS_0060`), and for
-every EUV or FUV cube write a FITS file holding the geometry HDUs defined in the layout
-memo (v2, 12 Aug 2026), as amended by K.-M. Aye's reply (4 Sep 2026):
+every EUV or FUV cube write a FITS file holding every HDU of the layout memo (v2, 12 Aug
+2026), as amended by K.-M. Aye's reply (4 Sep 2026). We compute the geometry HDUs; the
+science HDUs need the counts and the calibration, so we write them with no data
+(decided, 14 Dec 2026):
 
-| HDU in our file | Memo HDU | EXTNAME | Type |
+| HDU | EXTNAME | Type | Our content |
 | --- | --- | --- | --- |
-| 0 | (none) | primary, header only | identifiers, provenance |
-| 1 | 4 | `SC_GEOM` | BINTABLE, one row per body |
-| 2 | 5 | `BODY_GEOM` | BINTABLE, one row per body |
-| 3 | 6 | `GENERAL_GEOM` | BINTABLE, one row |
-| 4 | 7 | `RING_GEOM` | BINTABLE, one row, or zero rows if no rings are in view |
-| 5 | 8 | `KERNELS` | ASCII TABLE |
+| 0 | (primary) | IMAGE | header only: identifiers, provenance, `PIPESTAT = 'GEOMETRY_ONLY'`; no data |
+| 1 | `RAW_COUNTS` | IMAGE | no data |
+| 2 | `CAL_FACTOR` | IMAGE | no data |
+| 3 | `BACKGROUND` | IMAGE | no data; `BUNIT = 'count/s'` |
+| 4 | `SC_GEOM` | BINTABLE | one row per body |
+| 5 | `BODY_GEOM` | BINTABLE | one row per body |
+| 6 | `GENERAL_GEOM` | BINTABLE | one row |
+| 7 | `RING_GEOM` | BINTABLE | one row, or zero rows if no rings are in view |
+| 8 | `KERNELS` | ASCII TABLE | one row per kernel |
+| 9 | `WAVELENGTH` | IMAGE | no data; `BUNIT = 'Angstrom'` |
 
-The science HDUs (0-3, 9) belong to cubegenpy. Our files are merged into its products
-later, so the column definitions must match its v0.5 data-definition workbook exactly.
+An empty HDU has NAXIS = 0 and a COMMENT card naming the array it will hold, so the HDU
+indices are the memo's. cubegenpy fills the science arrays when it merges our files
+into its products, so the HDU order, the column definitions and the science-HDU
+keywords must match its v0.5 data-definition workbook exactly (`tests/test_workbook.py`
+checks them). RAW_COUNTS' `BLANK` and `RAWWIDEN` describe the counts, so cubegenpy
+writes them.
 
 ## Key observations from the research
 
@@ -153,7 +163,7 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
   logged per product and never stop the run. `--strict` makes them fatal, for debugging.
 - **Manifest** (CSV or JSON), one row per output: status, reason, NZ, NT, NYG, bodies,
   ring-in-view, elapsed time, kernel-set hash.
-- **Primary header (decided).** HDU 0 has no data. It carries identifiers and
+- **Primary header (decided).** HDU 0 has no data yet. It carries identifiers and
   provenance, so each file describes itself until it's merged with cubegenpy's product:
 
   | Keyword | Content |
@@ -171,6 +181,7 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
   | `UVGEOVER`, `OOPSVER`, `HOSTVER` | versions of uvis-geometry, rms-oops and rms-host-cassini |
   | `SRCLABEL` | source label path relative to the volume root |
   | `DATE` | when the file was written (UTC, no fractional seconds) |
+  | `PIPESTAT` | `GEOMETRY_ONLY`, as in cubegenpy's skeleton files: the science arrays are not yet filled |
 
   `RINGS` (T or F) goes in the RING_GEOM header, as described for `ring_geom.py`.
 - **Sources.** For a full run, mirror only the labels

@@ -52,6 +52,12 @@ uvis-geometry https://pds-rings.seti.org/holdings/volumes/COUVIS_0xxx out \
     --volumes COUVIS_0040 --workers 4 --manifest out/run.csv --log out/run.log
 ```
 
+Each file has all ten HDUs of the UVIS FITS layout. The geometry tables (SC_GEOM,
+BODY_GEOM, GENERAL_GEOM, RING_GEOM and KERNELS) are filled. The science HDUs (the
+primary array, RAW_COUNTS, CAL_FACTOR, BACKGROUND and WAVELENGTH) are written without
+data, to be filled from the counts later; the primary header says so with
+`PIPESTAT = 'GEOMETRY_ONLY'`.
+
 Existing files are skipped unless `--overwrite` is given, so an interrupted run resumes
 where it stopped. `--dry-run` lists the planned files; `uvis-geometry --help` lists
 every option. The SPICE kernels come from the database that `rms-host-cassini` uses,

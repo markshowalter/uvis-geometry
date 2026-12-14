@@ -65,11 +65,23 @@ def test_write_and_read_back(elevation: float, tmp_path: Path) -> None:
 
     with fits.open(path, checksum=True) as hdul:
         hdul.verify('exception')
-        assert [hdu.name for hdu in hdul] == ['PRIMARY', 'SC_GEOM', 'BODY_GEOM',
-                                              'GENERAL_GEOM', 'RING_GEOM', 'KERNELS']
+        assert [hdu.name for hdu in hdul] == [
+            'PRIMARY', 'RAW_COUNTS', 'CAL_FACTOR', 'BACKGROUND', 'SC_GEOM', 'BODY_GEOM',
+            'GENERAL_GEOM', 'RING_GEOM', 'KERNELS', 'WAVELENGTH']
         for hdu in hdul:
             assert 'CHECKSUM' in hdu.header
             assert 'DATASUM' in hdu.header
+
+        for definition in schema.SCIENCE_HDUS:
+            hdu = hdul[definition.index]
+            assert hdu.name == definition.extname
+            assert hdu.data is None
+            assert hdu.header['NAXIS'] == 0
+            assert definition.description in str(hdu.header['COMMENT'])
+            for (keyword, literal, _) in definition.keywords:
+                assert hdu.header[keyword] == literal
+        assert isinstance(hdul['RAW_COUNTS'], fits.ImageHDU)
+        assert hdul['WAVELENGTH'].header['BUNIT'] == 'Angstrom'
 
         primary = hdul[0]
         assert primary.data is None
@@ -81,6 +93,7 @@ def test_write_and_read_back(elevation: float, tmp_path: Path) -> None:
             'NYG': 64, 'NT': geometry.sampling.nt, 'NT_RULE': geometry.sampling.nt_rule,
             'KERNASOF': '2026-12-12', 'UVGEOVER': __version__,
             'SRCLABEL': SRCLABEL, 'DATE': '2026-12-12T01:02:03',
+            'PIPESTAT': 'GEOMETRY_ONLY',
         }
         for (key, value) in expected.items():
             assert header[key] == value, key

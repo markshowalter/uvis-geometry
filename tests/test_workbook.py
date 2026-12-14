@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from uvis_geometry.schema import TABLES, Kind
+from uvis_geometry.schema import HDU_NAMES, SCIENCE_HDUS, TABLES, Kind
 
 openpyxl = pytest.importorskip('openpyxl')
 
@@ -28,11 +28,41 @@ KIND_OF = {'float32': Kind.FLOAT32, 'float64': Kind.FLOAT64, 'char4': Kind.CHAR,
            'logical': Kind.FLAG}    # decided: flags are 1-byte 0/1, not FITS logical
 
 
-def _workbook_columns() -> list[dict[str, Any]]:
+# Science-HDU keywords that describe the data, which we do not write.
+DATA_KEYWORDS = {('RAW_COUNTS', 'BLANK'), ('RAW_COUNTS', 'RAWWIDEN')}
+
+
+def _sheet(name: str) -> list[dict[str, Any]]:
     book = openpyxl.load_workbook(WORKBOOK, read_only=True, data_only=True)
-    rows = book['columns'].iter_rows(values_only=True)
+    rows = book[name].iter_rows(values_only=True)
     header = next(rows)
     return [dict(zip(header, row, strict=True)) for row in rows if any(row)]
+
+
+def _workbook_columns() -> list[dict[str, Any]]:
+    return _sheet('columns')
+
+
+def test_workbook_hdus() -> None:
+    rows = _sheet('hdus')
+    assert [row['hdu_index'] for row in rows] == list(range(len(HDU_NAMES)))
+    assert tuple(row['extname'] for row in rows) == HDU_NAMES
+
+    for hdu in SCIENCE_HDUS:
+        row = rows[hdu.index]
+        assert row['extname'] == hdu.extname
+        assert row['xtension'] == ('PRIMARY_IMAGE' if hdu.index == 0 else 'IMAGE')
+        assert tuple(row['shape'].split(',')) == hdu.shape, hdu.extname
+
+
+def test_workbook_science_keywords() -> None:
+    expected = {(row['extname'], row['keyword']): row['source']
+                for row in _sheet('hdu_keywords')}
+    ours = {(hdu.extname, keyword): f'literal:{value}'
+            for hdu in SCIENCE_HDUS for (keyword, value, _) in hdu.keywords}
+    for key in DATA_KEYWORDS:
+        del expected[key]
+    assert ours == expected
 
 
 def test_workbook_differs_only_as_decided() -> None:

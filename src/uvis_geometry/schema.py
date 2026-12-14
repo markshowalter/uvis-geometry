@@ -1,11 +1,16 @@
 ##########################################################################################
 # uvis_geometry/schema.py
 ##########################################################################################
-"""Definitions of every geometry table and column written by uvis-geometry.
+"""Definitions of every HDU, geometry table and column written by uvis-geometry.
 
-This module is the single source of truth for the layout of the geometry HDUs: the
-SC_GEOM, BODY_GEOM, GENERAL_GEOM, RING_GEOM and KERNELS tables of the UVIS FITS layout
-proposal (Showalter, v2, 12 Aug 2026), as amended by the team's later decisions:
+This module is the single source of truth for the layout of the output files. They
+hold all ten HDUs of the UVIS FITS layout proposal (Showalter, v2, 12 Aug 2026), in its
+order (:data:`HDU_NAMES`). The science HDUs (:data:`SCIENCE_HDUS`: the primary array,
+RAW_COUNTS, CAL_FACTOR, BACKGROUND and WAVELENGTH) need the counts and the calibration,
+so they are written without data, to be filled when cubegenpy merges the files into
+its products. The geometry HDUs are the SC_GEOM, BODY_GEOM, GENERAL_GEOM, RING_GEOM and
+KERNELS tables, laid out as the proposal defines them and as amended by the team's later
+decisions:
 
 * Flag columns are 1-byte unsigned integers holding 0 or 1, with 255 as the declared
   null (``TNULLn``), not FITS logicals.
@@ -41,14 +46,18 @@ __all__ = [
     'DIMENSIONS',
     'FLAG_NULL',
     'GENERAL_GEOM',
+    'GEOMETRY_ONLY',
+    'HDU_NAMES',
     'KERNELS',
     'RING_GEOM',
+    'SCIENCE_HDUS',
     'SC_GEOM',
     'TABLES',
     'Column',
     'Kind',
     'RowMode',
     'SchemaError',
+    'ScienceHDU',
     'Table',
     'table',
 ]
@@ -461,8 +470,57 @@ KERNELS = Table('KERNELS', 'TABLE', RowMode.PER_KERNEL, (
            description='Kernel type: SPK, CK, PCK, FK, INST, LSK or SCLK.'),
 ), 'SPICE kernels used to compute the geometry.')
 
-#: The geometry tables, in file order (HDUs 1 through 5 of an output file).
+#: The geometry tables, in file order (HDUs 4 through 8 of an output file).
 TABLES = (SC_GEOM, BODY_GEOM, GENERAL_GEOM, RING_GEOM, KERNELS)
+
+#: The value of the primary header's PIPESTAT keyword in our files: the geometry is
+#: complete and the science arrays are not yet filled.
+GEOMETRY_ONLY = 'GEOMETRY_ONLY'
+
+
+@dataclass(frozen=True)
+class ScienceHDU:
+    """An image HDU of the layout that holds science data, which we write empty.
+
+    Attributes:
+        index: The HDU's position in the file.
+        extname: The extension name; ``'PRIMARY'`` for HDU 0.
+        shape: The array shape in FITS order once the data are filled, as dimension
+            tokens (``'NX'``, ``'NY'``, ``'NZ'``). Recorded for reference only: the HDU
+            is written with no data.
+        description: A one-line description, written as a COMMENT card.
+        keywords: Header keywords that do not depend on the data, as
+            (keyword, value, comment).
+    """
+
+    index: int
+    extname: str
+    shape: tuple[str, ...]
+    description: str
+    keywords: tuple[tuple[str, str, str], ...] = ()
+
+
+#: The science HDUs, which uvis-geometry writes with no data.
+SCIENCE_HDUS = (
+    ScienceHDU(0, 'PRIMARY', ('NX', 'NY', 'NZ'), 'Calibrated data array'),
+    ScienceHDU(1, 'RAW_COUNTS', ('NX', 'NY', 'NZ'), 'Raw data array'),
+    ScienceHDU(2, 'CAL_FACTOR', ('NX', 'NY'), 'Calibration matrix'),
+    ScienceHDU(3, 'BACKGROUND', ('NX', 'NY'), 'Background array',
+               (('BUNIT', 'count/s', 'physical unit of the background array'),)),
+    ScienceHDU(9, 'WAVELENGTH', ('NX',), 'Center wavelengths of the spectral samples',
+               (('BUNIT', 'Angstrom', 'physical unit of the wavelengths'),)),
+)
+
+
+def _hdu_names() -> tuple[str, ...]:
+    names: list[str] = [tbl.extname for tbl in TABLES]
+    for hdu in SCIENCE_HDUS:
+        names.insert(hdu.index, hdu.extname)
+    return tuple(names)
+
+
+#: The extension names of every HDU of an output file, in file order.
+HDU_NAMES = _hdu_names()
 
 
 def table(extname: str) -> Table:
