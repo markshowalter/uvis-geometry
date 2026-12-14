@@ -130,10 +130,24 @@ def toy_saturn() -> Iterator[None]:
 PRODUCT_ID = 'EUV2099_001_00_00'
 KERNELS = ('naif0012.tls', 'cas00172.tsc', 'cas_v44.tf', 'sat441.bsp', '13043_13048ra.bc')
 
+#: The label values recorded in the toy product's subfields.
+LABEL: dict[str, Any] = {
+    'PRODUCT_ID': PRODUCT_ID,
+    'OBSERVATION_ID': 123456,
+    'MISSION_PHASE_NAME': 'XXM',
+    'TARGET_NAME': 'SATURN',
+    'START_TIME': '2013-047T09:34:00.519',
+    'STOP_TIME': '2013-047T09:34:40.519',
+    'SPACECRAFT_CLOCK_START_COUNT': '1/1739701703.128',
+    'SPACECRAFT_CLOCK_STOP_COUNT': '1/1739701743.128',
+    'INTEGRATION_DURATION': STRIDE,
+}
+
 
 def toy_product(elevation_deg: float = 0., *, nz: int = 4, ymin: int = 0,
                 ymax: int = 63, target: str = 'SATURN',
-                frame: Any = None) -> WindowObservation:
+                frame: Any = None, label: dict[str, Any] | None = None,
+                ) -> WindowObservation:
     """A geometry observation of the toy system.
 
     Parameters:
@@ -143,6 +157,7 @@ def toy_product(elevation_deg: float = 0., *, nz: int = 4, ymin: int = 0,
         ymax: The last detector row of the window.
         target: The target name in the subfields.
         frame: The instrument frame; None for the fixed pointing at Saturn.
+        label: The label values; None for :data:`LABEL`.
 
     Returns:
         A WindowObservation whose obs is the geometry observation of the window.
@@ -156,7 +171,7 @@ def toy_product(elevation_deg: float = 0., *, nz: int = 4, ymin: int = 0,
     if frame is None:
         frame = oops.frame.Cmatrix(instrument_cmatrix(elevation_deg), 'J2000')
     subfields: dict[str, Any] = {'target': target, 'window': window, 'detector': 'EUV',
-                                 'label_dict': {'PRODUCT_ID': PRODUCT_ID},
+                                 'label_dict': dict(LABEL if label is None else label),
                                  'spice_kernels': list(KERNELS)}
     obs = oops.observation.TimedImage(('v', 'ut'), cadence=cadence, fov=fov,
                                       path=_fixed(spacecraft_position(elevation_deg)),

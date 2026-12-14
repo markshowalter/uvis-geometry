@@ -12,7 +12,16 @@ from typing import Any
 
 import pytest
 
-from uvis_geometry.schema import HDU_NAMES, SCIENCE_HDUS, TABLES, Kind
+import tests.toy_system as toy
+from uvis_geometry.geometry import compute_geometry
+from uvis_geometry.schema import (
+    HDU_NAMES,
+    SCIENCE_HDUS,
+    TABLES,
+    UNWRITTEN_KEYWORDS,
+    Kind,
+)
+from uvis_geometry.writer import primary_header
 
 openpyxl = pytest.importorskip('openpyxl')
 
@@ -86,3 +95,23 @@ def test_workbook_differs_only_as_decided() -> None:
             assert row['tunit'] == column.unit, where
             assert row['min_value'] == column.minimum, where
             assert row['max_value'] == column.maximum, where
+
+
+@pytest.mark.usefixtures('toy')
+def test_workbook_primary_keywords() -> None:
+    rows = sorted(_sheet('header_keywords'), key=lambda row: row['order'])
+    expected = [row['keyword'] for row in rows
+                if row['keyword'] not in UNWRITTEN_KEYWORDS]
+    assert set(UNWRITTEN_KEYWORDS) <= {row['keyword'] for row in rows}
+
+    product = toy.toy_product(30.)
+    header = primary_header(product, compute_geometry(product), filename='x.fits',
+                            srclabel='DATA/x.LBL')
+    # The workbook's keywords come first, in its order; ours follow.
+    assert list(header)[:len(expected)] == expected
+
+    for row in rows:
+        source = row['source']
+        if row['keyword'] in header and source.startswith('literal:'):
+            value = header[row['keyword']]
+            assert str(value) == source.removeprefix('literal:'), row['keyword']

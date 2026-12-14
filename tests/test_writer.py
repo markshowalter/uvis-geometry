@@ -17,6 +17,7 @@ from uvis_geometry.products import load_product
 from uvis_geometry.writer import (
     WriterError,
     geometry_hdus,
+    primary_header,
     table_hdu,
     write_geometry,
     write_hdus,
@@ -93,10 +94,18 @@ def test_write_and_read_back(elevation: float, tmp_path: Path) -> None:
             'NYG': 64, 'NT': geometry.sampling.nt, 'NT_RULE': geometry.sampling.nt_rule,
             'KERNASOF': '2026-12-12', 'UVGEOVER': __version__,
             'SRCLABEL': SRCLABEL, 'DATE': '2026-12-12T01:02:03',
-            'PIPESTAT': 'GEOMETRY_ONLY',
+            'PIPESTAT': 'GEOMETRY_ONLY', 'MISSION': 'Cassini', 'TELESCOP': 'Cassini',
+            'INSTRUME': 'UVIS', 'VERSION': 1.0, 'OBS_ID': '123456', 'MPHASE': 'XXM',
+            'TARGET': 'SATURN', 'OBJECT': 'SATURN',
+            'OBS_ET': 414279307.7041518,
+            'END_ET': pytest.approx(414279347.7041518, abs=1.e-5),
+            'OBS_UTC': '2013-02-16T09:34:00.519', 'END_UTC': '2013-02-16T09:34:40.519',
+            'OBS_SCLK': '1/1739701703.128', 'END_SCLK': '1/1739701743.128',
+            'INT_TIME': 10.,
         }
         for (key, value) in expected.items():
             assert header[key] == value, key
+        assert 0. <= header['SLITANGL'] < 360.
         assert header['MAXSMEAR'] >= header['SMEAR'] >= 0.
         for key in ('OOPSVER', 'HOSTVER'):
             assert header[key]
@@ -111,6 +120,24 @@ def test_write_and_read_back(elevation: float, tmp_path: Path) -> None:
         assert (kernels.header['TBCOL1'], kernels.header['TBCOL2']) == (1, 33)
         assert list(kernels.data['FILENAME']) == list(toy.KERNELS)
         assert list(kernels.data['KERNEL_TYPE']) == ['LSK', 'SCLK', 'FK', 'SPK', 'CK']
+
+
+@pytest.mark.usefixtures('toy')
+def test_optional_keywords_can_be_left_out() -> None:
+    label = dict(toy.LABEL, MISSION_PHASE_NAME='N/A', SPACECRAFT_CLOCK_START_COUNT='UNK',
+                 SPACECRAFT_CLOCK_STOP_COUNT='UNK')
+    del label['OBSERVATION_ID']
+    product = toy.toy_product(30., label=label)
+    geometry = compute_geometry(product)
+    header = primary_header(product, geometry, filename='x.fits', srclabel=SRCLABEL)
+    for key in ('OBS_ID', 'MPHASE', 'OBS_SCLK', 'END_SCLK'):
+        assert key not in header
+    assert 'SLITANGL' in header
+
+    general = geometry.tables['GENERAL_GEOM'][0]
+    general['RA'] = np.full_like(general['RA'], np.nan)
+    header = primary_header(product, geometry, filename='x.fits', srclabel=SRCLABEL)
+    assert 'SLITANGL' not in header
 
 
 @pytest.mark.usefixtures('toy')
@@ -181,6 +208,12 @@ def test_write_titan_sample(tmp_path: Path) -> None:
         header = written[0].header
         assert header['PROD_ID'] == 'EUV2013_047_09_33'
         assert header['CHANNEL'] == 'EUV'
+        assert header['OBS_ET'] == 414279307.7041518
+        assert header['END_ET'] == 414287227.7041537      # SPICE's utc2et
+        assert header['OBS_UTC'] == '2013-02-16T09:34:00.519'
+        assert header['OBS_ID'] == '155146'
+        assert 'END_SCLK' not in header                 # UNK in the label
+        assert 0. <= header['SLITANGL'] < 360.
         assert (header['NZ'], header['NYG']) == (33, header['IMG_YMAX'] -
                                                  header['IMG_YMIN'] + 1)
         assert list(written['SC_GEOM'].data['NAME']) == ['SATURN', 'TITAN']

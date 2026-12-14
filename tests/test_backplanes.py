@@ -11,9 +11,9 @@ import pytest
 
 import tests.toy_system as toy
 from uvis_geometry.body_geom import body_geom_chunk
-from uvis_geometry.general_geom import general_geom_chunk, time_et
+from uvis_geometry.general_geom import general_geom_chunk, slit_angle, time_et
 from uvis_geometry.ring_geom import RING_LIMIT, ring_geom_chunk, rings_in_view
-from uvis_geometry.sampling import Sampling
+from uvis_geometry.sampling import PIXEL_POINTS, Sampling
 from uvis_geometry.schema import FLAG_NULL
 
 
@@ -43,6 +43,68 @@ def test_general_geom() -> None:
     dec = np.degrees(np.arcsin(los[..., 2]))
     assert np.max(_wrap(values['RA'] - ra)) < 1.e-5
     assert np.max(np.abs(values['DEC'] - dec)) < 1.e-5
+
+
+def _position_angle(ra1: float, dec1: float, ra2: float, dec2: float) -> float:
+    """The position angle of point 2 from point 1, degrees east of north."""
+
+    (a1, d1, a2, d2) = np.radians([ra1, dec1, ra2, dec2])
+    y = np.sin(a2 - a1) * np.cos(d2)
+    x = np.cos(d1) * np.sin(d2) - np.sin(d1) * np.cos(d2) * np.cos(a2 - a1)
+    return float(np.degrees(np.arctan2(y, x)) % 360.)
+
+
+@pytest.mark.usefixtures('toy')
+@pytest.mark.parametrize('elevation', [0., 30.])
+def test_slit_angle_of_the_toy(elevation: float) -> None:
+    (_, sampling, backplane, _) = _setup(elevation)
+    values = general_geom_chunk(backplane, sampling, slice(None))
+    ends = np.array([[0.5, 0.], [0.5, 64.]])
+    los = toy.lines_of_sight(toy.toy_product(elevation), ends)
+    ra = np.degrees(np.arctan2(los[:, 1], los[:, 0]))
+    dec = np.degrees(np.arcsin(los[:, 2]))
+    expected = _position_angle(ra[0], dec[0], ra[1], dec[1])
+    angle = _slit_angle(values['RA'], values['DEC'])
+    assert 0. <= angle < 360.
+    assert _wrap(np.array(angle - expected)) < 1.e-3
+
+
+def _slit_angle(ra: np.ndarray, dec: np.ndarray) -> float:
+    angle = slit_angle(ra, dec)
+    assert angle is not None
+    return angle
+
+
+def _slit_on_sky(angle: float, *, nt: int = 3, nz: int = 5, nyg: int = 4,
+                 ra0: float = 359.99, dec0: float = 20.) -> tuple[np.ndarray, np.ndarray]:
+    """RA and DEC of a short slit whose +Y direction has position angle `angle`."""
+
+    step = 1.e-3                                    # degrees per row
+    v = np.array([v for (_, v) in PIXEL_POINTS])
+    along = (np.arange(nyg)[:, None] + v) * step    # (NYG, 5)
+    dec = dec0 + along * np.cos(np.radians(angle))
+    ra = (ra0 + along * np.sin(np.radians(angle)) / np.cos(np.radians(dec0))) % 360.
+    shape = (nt, nz, nyg, 5)
+    return (np.broadcast_to(ra, shape).copy(), np.broadcast_to(dec, shape).copy())
+
+
+@pytest.mark.parametrize('angle', [0., 30., 90., 180., 271.])
+def test_slit_angle(angle: float) -> None:
+    (ra, dec) = _slit_on_sky(angle)
+    assert _wrap(np.array(_slit_angle(ra, dec) - angle)) < 1.e-3
+
+    (ra, dec) = _slit_on_sky(angle, nyg=1)
+    assert _wrap(np.array(_slit_angle(ra, dec) - angle)) < 1.e-3
+
+
+def test_slit_angle_where_the_pointing_is_undefined() -> None:
+    (ra, dec) = _slit_on_sky(45.)
+    ra[:, 2] = np.nan                               # the middle readout
+    dec[:, 0] = dec[:, 4] = 0.                      # wrong values farther away
+    assert abs(_slit_angle(ra, dec) - 45.) < 1.e-3
+
+    ra[:] = np.nan
+    assert slit_angle(ra, dec) is None
 
 
 @pytest.mark.usefixtures('toy')

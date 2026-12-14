@@ -53,6 +53,7 @@ __all__ = [
     'SCIENCE_HDUS',
     'SC_GEOM',
     'TABLES',
+    'UNWRITTEN_KEYWORDS',
     'Column',
     'Kind',
     'RowMode',
@@ -510,6 +511,12 @@ SCIENCE_HDUS = (
     ScienceHDU(9, 'WAVELENGTH', ('NX',), 'Center wavelengths of the spectral samples',
                (('BUNIT', 'Angstrom', 'physical unit of the wavelengths'),)),
 )
+
+
+#: The primary-header keywords of cubegenpy's workbook that uvis-geometry does not
+#: write. The wavelength range and the data unit come with the calibrated array, and no
+#: source of the orbit number is available.
+UNWRITTEN_KEYWORDS = ('ORBNUM', 'WAVEMIN', 'WAVEMAX', 'WAVESTEP', 'BUNIT')
 
 
 def _hdu_names() -> tuple[str, ...]:

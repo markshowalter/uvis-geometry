@@ -163,26 +163,41 @@ uvis-geometry SRC_ROOT OUT_ROOT [--volumes COUVIS_0040 COUVIS_0041-0045]
   logged per product and never stop the run. `--strict` makes them fatal, for debugging.
 - **Manifest** (CSV or JSON), one row per output: status, reason, NZ, NT, NYG, bodies,
   ring-in-view, elapsed time, kernel-set hash.
-- **Primary header (decided).** HDU 0 has no data yet. It carries identifiers and
-  provenance, so each file describes itself until it's merged with cubegenpy's product:
+- **Primary header (decided).** HDU 0 has no data yet. Its header carries the keywords
+  of cubegenpy's workbook that need neither the counts nor the calibration, in the
+  workbook's order (`tests/test_workbook.py` checks the order and the literal values),
+  then our own identifiers and provenance, so each file describes itself until it's
+  merged with cubegenpy's product:
 
   | Keyword | Content |
   | --- | --- |
   | `FILENAME` | output file name |
   | `PROD_ID` | PDS3 PRODUCT_ID, e.g. `EUV2012_242_00_39` |
-  | `WINDOW` | window suffix `A`/`B`/`C`, or blank for a single window |
-  | `NWINDOWS` | number of windows in the source product |
+  | `DATE` | when the file was written (UTC, no fractional seconds) |
+  | `MISSION`, `TELESCOP`, `INSTRUME`, `VERSION` | `Cassini`, `Cassini`, `UVIS`, 1.0 |
+  | `OBS_ID` | label OBSERVATION_ID, as a string (optional) |
+  | `MPHASE` | label MISSION_PHASE_NAME, e.g. `CRUISE`, `XXM` (optional) |
+  | `TARGET`, `OBJECT` | label TARGET_NAME |
+  | `OBS_ET`, `END_ET` | label START_TIME and STOP_TIME as TDB seconds (rms-julian, which matches SPICE's `utc2et`) |
+  | `OBS_UTC`, `END_UTC` | the same times in ISO calendar format, milliseconds, no time zone |
+  | `OBS_SCLK`, `END_SCLK` | label clock counts; omitted when `UNK` (optional) |
   | `CHANNEL` | `EUV` or `FUV` |
   | `IMG_XMIN`, `IMG_XMAX`, `IMG_YMIN`, `IMG_YMAX`, `IMG_XBIN`, `IMG_YBIN` | window and binning, with the same names and meanings as the memo's primary header |
-  | `NZ`, `NYG`, `NT` | backplane dimensions (NYG = IMG_YMAX - IMG_YMIN + 1, unbinned) |
+  | `INT_TIME` | label INTEGRATION_DURATION, seconds |
+  | `SLITANGL` | position angle of the slit's +Y direction on the sky, degrees east of north, from GENERAL_GEOM's RA and DEC at the middle of the observation; omitted if the pointing is never defined |
+  | `PIPESTAT` | `GEOMETRY_ONLY`, as in cubegenpy's skeleton files: the science arrays are not yet filled |
   | `NT_RULE` | cubegenpy `SubsamplingPolicy.describe()` |
+  | `WINDOW` | window suffix `A`/`B`/`C`, or blank for a single window |
+  | `NWINDOWS` | number of windows in the source product |
+  | `NZ`, `NYG`, `NT` | backplane dimensions (NYG = IMG_YMAX - IMG_YMIN + 1, unbinned) |
   | `SMEAR`, `MAXSMEAR` | median and largest smear per readout in pixels; NT comes from the median (added in phase 5) |
   | `KERNASOF` | kernel `asof` date, `2026-12-12` |
   | `UVGEOVER`, `OOPSVER`, `HOSTVER` | versions of uvis-geometry, rms-oops and rms-host-cassini |
   | `SRCLABEL` | source label path relative to the volume root |
-  | `DATE` | when the file was written (UTC, no fractional seconds) |
-  | `PIPESTAT` | `GEOMETRY_ONLY`, as in cubegenpy's skeleton files: the science arrays are not yet filled |
 
+  Not written (`schema.UNWRITTEN_KEYWORDS`): `WAVEMIN`, `WAVEMAX`, `WAVESTEP` and
+  `BUNIT` come with the calibrated array; `ORBNUM` has no source in the label or in
+  rms-host-cassini (Geometer's Titan file gives 181).
   `RINGS` (T or F) goes in the RING_GEOM header, as described for `ring_geom.py`.
 - **Sources.** For a full run, mirror only the labels
   (`rsync --include='*/' --include='*.LBL' --exclude='*'`) or use the holdings on local

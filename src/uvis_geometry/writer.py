@@ -32,10 +32,12 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+import julian
 import numpy as np
 from astropy.io import fits
 
 from . import __version__, schema
+from .general_geom import slit_angle
 from .geometry import Geometry, Row
 from .kernels import kernel_rows
 from .products import KERNEL_OPTIONS, WindowObservation
@@ -59,6 +61,13 @@ _DTYPES = {
 }
 
 
+#: The value of the primary header's VERSION keyword.
+FILE_VERSION = 1.0
+
+# Label values that mean the value is unknown.
+_UNKNOWN = {'', 'UNK', 'UNKNOWN', 'N/A', 'NULL'}
+
+
 class WriterError(ValueError):
     """The tables do not match the schema."""
 
@@ -66,6 +75,13 @@ class WriterError(ValueError):
 def primary_header(product: WindowObservation, geometry: Geometry, *, filename: str,
                    srclabel: str, date: datetime.datetime | None = None) -> fits.Header:
     """The header of the primary HDU.
+
+    It holds the keywords of cubegenpy's workbook that need neither the counts nor the
+    calibration, in the workbook's order, followed by our own keywords. The workbook
+    keywords left out are listed in :data:`~uvis_geometry.schema.UNWRITTEN_KEYWORDS`.
+    OBS_ID, MPHASE, OBS_SCLK, END_SCLK and SLITANGL are optional, and are left out
+    when the label does not give them or, for SLITANGL, when the pointing is never
+    defined.
 
     Parameters:
         product: The window.
@@ -82,25 +98,59 @@ def primary_header(product: WindowObservation, geometry: Geometry, *, filename: 
     window = product.window
     sampling = geometry.sampling
     subfields = product.host_obs.subfields
+    label = subfields['label_dict']
     if date is None:
         date = datetime.datetime.now(datetime.UTC)
+    (start_tai, stop_tai) = (julian.tai_from_iso(label['START_TIME']),
+                             julian.tai_from_iso(label['STOP_TIME']))
+    general = geometry.tables[schema.GENERAL_GEOM.extname][0]
+    angle = slit_angle(general['RA'], general['DEC'])
 
     header = _Header()
     header['FILENAME'] = (filename, 'name of this file')
-    header['PROD_ID'] = (subfields['label_dict']['PRODUCT_ID'], 'PDS3 PRODUCT_ID')
-    header['WINDOW'] = (window.suffix, 'window suffix; blank for a single window')
-    header['NWINDOWS'] = (window.count, 'number of windows in the product')
-    header['CHANNEL'] = (subfields['detector'], 'UVIS channel')
+    header['PROD_ID'] = (label['PRODUCT_ID'], 'PDS3 PRODUCT_ID')
+    header['DATE'] = (date.strftime('%Y-%m-%dT%H:%M:%S'), 'UTC time file was written')
+    header['MISSION'] = ('Cassini', 'mission name')
+    header['TELESCOP'] = ('Cassini', 'FITS equivalent of MISSION')
+    header['INSTRUME'] = ('UVIS', 'instrument used to acquire data')
+    header['VERSION'] = (FILE_VERSION, 'file version number')
+    if _known(label.get('OBSERVATION_ID')):
+        header['OBS_ID'] = (str(label['OBSERVATION_ID']), 'PDS3 OBSERVATION_ID')
+    if _known(label.get('MISSION_PHASE_NAME')):
+        header['MPHASE'] = (str(label['MISSION_PHASE_NAME']), 'mission phase')
+    header['TARGET'] = (label['TARGET_NAME'], 'target name')
+    header['OBJECT'] = (label['TARGET_NAME'], 'FITS equivalent of TARGET')
+    header['OBS_ET'] = (julian.tdb_from_tai(start_tai),
+                        'observation start, ephemeris seconds (J2000)')
+    header['END_ET'] = (julian.tdb_from_tai(stop_tai),
+                        'observation stop, ephemeris seconds (J2000)')
+    header['OBS_UTC'] = (_utc(start_tai), 'observation start UTC')
+    header['END_UTC'] = (_utc(stop_tai), 'observation stop UTC')
+    if _known(label.get('SPACECRAFT_CLOCK_START_COUNT')):
+        header['OBS_SCLK'] = (str(label['SPACECRAFT_CLOCK_START_COUNT']),
+                              'spacecraft clock start count')
+    if _known(label.get('SPACECRAFT_CLOCK_STOP_COUNT')):
+        header['END_SCLK'] = (str(label['SPACECRAFT_CLOCK_STOP_COUNT']),
+                              'spacecraft clock stop count')
+    header['CHANNEL'] = (subfields['detector'], 'FUV or EUV channel')
     header['IMG_XMIN'] = (window.img_xmin, 'first spectral pixel of the window')
     header['IMG_XMAX'] = (window.img_xmax, 'last spectral pixel of the window')
     header['IMG_YMIN'] = (window.img_ymin, 'first spatial pixel (row) of the window')
     header['IMG_YMAX'] = (window.img_ymax, 'last spatial pixel (row) of the window')
     header['IMG_XBIN'] = (window.img_xbin, 'spectral binning (BAND_BIN)')
     header['IMG_YBIN'] = (window.img_ybin, 'spatial binning (LINE_BIN)')
+    header['INT_TIME'] = (float(label['INTEGRATION_DURATION']),
+                          'integration time in seconds')
+    if angle is not None:
+        header['SLITANGL'] = (round(angle, 3), 'slit +Y on sky, deg east of north')
+    header['PIPESTAT'] = (schema.GEOMETRY_ONLY, 'science arrays not yet filled')
+    header['NT_RULE'] = (sampling.nt_rule, 'rule that chose NT')
+
+    header['WINDOW'] = (window.suffix, 'window suffix; blank for a single window')
+    header['NWINDOWS'] = (window.count, 'number of windows in the product')
     header['NZ'] = (sampling.nz, 'number of readouts')
     header['NYG'] = (sampling.nyg, 'unbinned rows: IMG_YMAX - IMG_YMIN + 1')
     header['NT'] = (sampling.nt, 'time samples per readout')
-    header['NT_RULE'] = (sampling.nt_rule, 'rule that chose NT')
     header['SMEAR'] = (round(float(sampling.smear), 4),
                        'median smear per readout, pixels; sets NT')
     header['MAXSMEAR'] = (round(float(sampling.max_smear), 4),
@@ -111,9 +161,19 @@ def primary_header(product: WindowObservation, geometry: Geometry, *, filename: 
     header['HOSTVER'] = (importlib.metadata.version('rms-host-cassini'),
                          'rms-host-cassini version')
     header['SRCLABEL'] = (srclabel, 'source label path in its volume')
-    header['DATE'] = (date.strftime('%Y-%m-%dT%H:%M:%S'), 'UTC time file was written')
-    header['PIPESTAT'] = (schema.GEOMETRY_ONLY, 'science arrays not yet filled')
     return fits.Header(header.cards)
+
+
+def _known(value: Any) -> bool:
+    """False if a label value is missing or is one of PDS3's unknown-value flags."""
+
+    return value is not None and str(value).strip() not in _UNKNOWN
+
+
+def _utc(tai: float) -> str:
+    """A UTC time in ISO calendar format, to the millisecond, with no time zone."""
+
+    return str(julian.iso_from_tai(tai, digits=3, ymd=True))
 
 
 class _Header(fits.Header):

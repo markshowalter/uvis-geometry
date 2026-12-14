@@ -34,7 +34,7 @@ from astropy.io import fits
 
 from uvis_geometry.bodies import track_body
 from uvis_geometry.body_geom import body_geom_chunk
-from uvis_geometry.general_geom import general_geom_chunk
+from uvis_geometry.general_geom import general_geom_chunk, slit_angle
 from uvis_geometry.products import load_product
 from uvis_geometry.sampling import Sampling
 from uvis_geometry.sc_geom import sc_geom_row
@@ -122,6 +122,16 @@ def test_pixel_directions(ours: dict[str, Any], geometer: fits.HDUList) -> None:
                              _geometer(geometer, 'FOV_GEOM', 'DEC'))
     assert np.median(separation) < 0.2
     assert np.max(separation) < 5.          # 1/40 pixel; the end of the last readout
+
+
+def test_slit_angle(ours: dict[str, Any], geometer: fits.HDUList) -> None:
+    general = ours['GENERAL']
+    angle = slit_angle(_points(general['RA']), _points(general['DEC']))
+    theirs = slit_angle(_geometer(geometer, 'FOV_GEOM', 'RA'),
+                        _geometer(geometer, 'FOV_GEOM', 'DEC'))
+    assert angle is not None
+    assert theirs is not None
+    assert abs(angle - theirs) < 0.01
 
 
 def test_titan_surface(ours: dict[str, Any], geometer: fits.HDUList) -> None:
